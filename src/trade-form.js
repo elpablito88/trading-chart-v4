@@ -10,6 +10,9 @@
  *    «.sheet v.3»), ожидаемый результат; ниже парный уровень со свичем —
  *    выключили — снимается, включили — встаёт на ROI 1 %. Позиция и счёт.
  *  - Ордер: цена, лоты, сумма; счёт.
+ *  - Позиция: Take-Profit и Stop-Loss со свичами — цена срабатывания, ROI
+ *    от входа, лоты (частичный TP / SL), ожидаемый результат; ниже карусель
+ *    счетов (у каждого счёта своя позиция).
  *  - Новая заявка: сторона и тип (Лимит / Рынок), цена, лоты, сумма; TP и SL
  *    со свичами и ROI от цены заявки; счёт — меню, смена счёта меняет
  *    позицию на графике.
@@ -24,7 +27,7 @@ import { ICONS } from './icons.js';
 import { tick } from './haptics.js';
 import { fmtPrice } from './series.js';
 import { ctxMenu, menuList, openCtxMenu, closeCtxMenu } from './menu.js';
-import { ACCS, KIND_LABEL, LOT, r2 } from './trade.js';
+import { ACCS, KIND_LABEL, LOT, POS_ID, r2 } from './trade.js';
 
 const h = (tag, cls, html = '') => {
   const el = document.createElement(tag);
@@ -356,9 +359,48 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     requestAnimationFrame(() => f.accs.set(trade.account));
   }
 
+  /* ── Позиция ─────────────────────────────────────────────── */
+  function buildPosition() {
+    const root = h('div', 'advform tradeform');
+    const f = { lv: {} };
+    f.pos = infoCell('Позиция');
+    const info = h('div', 'advlist2'); info.append(f.pos.el);
+    const blocks = [];
+    const P = () => trade.position;
+    for (const k of ['tp', 'sl']) {
+      const set = (patch) => { trade.setPosLevel(k, patch); onModel(); };
+      const sw = switchCell(KIND_LABEL[k], (on) => set({ price: on ? trade.priceFromRoi(POS_ID, k, DEF_ROI[k]) : null }));
+      const price = priceCell('Цена срабатывания', lastPrice(), (v) => set({ price: r2(v) }));
+      const lots = lotsCell('Кол-во, лот', P().lots, P().lots, (v) => set({ lots: v }));
+      const roi = roiCell('ROI', DEF_ROI[k], trade.roiMax(POS_ID, k), (v) => set({ price: v <= 0 ? null : trade.priceFromRoi(POS_ID, k, v) }));
+      const rows = [row(price.el), row(lots.el), row(roi.el)];
+      const l = h('div', 'advlist2'); l.append(sw.el, ...rows);
+      const m = msg();
+      const b = h('div', 'tradeblock'); b.append(l, m);
+      blocks.push(b);
+      f.lv[k] = { sw, price, lots, roi, rows, msg: m };
+    }
+    f.accs = accountCards();
+    root.append(info, ...blocks, f.accs.el);
+    return { root, f };
+  }
+  function syncPosition(o) {
+    const { f } = cur;
+    f.pos.value.innerHTML = posLine();
+    for (const k of ['tp', 'sl']) {
+      const X = f.lv[k]; const s = o[k]; const on = s.price != null;
+      X.sw.sw.checked = on;
+      for (const r of X.rows) r.hidden = !on;
+      if (on) { put(X.price, s.price); put(X.lots, s.lots); put(X.roi, Math.max(0, trade.roiOf(POS_ID, k, s.price) ?? 0)); }
+      X.msg.innerHTML = on ? outcome(POS_ID, k, s.price, s.lots)
+        : s.lv ? `${KIND_LABEL[k]} будет снят после подтверждения.` : `${KIND_LABEL[k]} не выставлен.`;
+    }
+    requestAnimationFrame(() => f.accs.set(trade.account));
+  }
+
   /* ── Сборка ──────────────────────────────────────────────── */
-  const BUILD = { tp: buildLevel, sl: buildLevel, order: buildOrder, draft: buildDraft };
-  const SYNC = { tp: syncLevel, sl: syncLevel, order: syncOrder, draft: syncDraft };
+  const BUILD = { tp: buildLevel, sl: buildLevel, order: buildOrder, draft: buildDraft, position: buildPosition };
+  const SYNC = { tp: syncLevel, sl: syncLevel, order: syncOrder, draft: syncDraft, position: syncPosition };
   function render(o) {
     if (!o) return;
     const kindKey = o.kind === 'sl' ? 'tp' : o.kind;   // TP и SL — одна форма

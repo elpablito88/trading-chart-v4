@@ -26,6 +26,17 @@
 .charttb[data-mode="trade"] .tbb:not([data-for="trade"]),
 .charttb:not([data-mode="trade"]) .tbb[data-for="trade"] { display: none; }
 .tbb__btn.is-revert svg { transform: scaleX(-1); }
+/* выделенная позиция: «+TP» / «+SL» вместо − / вернуть / +, корзины нет
+   (позицию отсюда не закрывают) — место корзины пустое, сетка та же */
+.tbb__txt { width: auto; min-width: 48px; padding: 0 14px; font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -.2px; }
+.tbb__txt.is-tp { color: var(--text-positive-default); }
+.tbb__txt.is-sl { color: var(--text-negative-default); }
+.charttb:not(.is-pos) [data-act="pos-tp"], .charttb:not(.is-pos) [data-act="pos-sl"] { display: none; }
+.charttb.is-pos .tbb[data-for="trade"] [data-act="minus"],
+.charttb.is-pos .tbb[data-for="trade"] [data-act="plus"],
+.charttb.is-pos .tbb[data-for="trade"] [data-act="revert"] { display: none; }
+.charttb.is-pos[data-mode="trade"] [data-act="delete"],
+.charttb.is-pos[data-mode="trade"] .advfoot__group:first-of-type { visibility: hidden; pointer-events: none; }
 .tbb__btn[hidden] { display: none; }
 /* подтвердить — круглая Button M; цвет — стороны (ниже, .is-buy / .is-sell) */
 .tbb__btn.is-ok { background: var(--bg-brand-default); color: var(--text-onbrand-default); border-radius: 1000px; }

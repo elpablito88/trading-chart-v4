@@ -43,7 +43,7 @@ import { isMenuScrubbing } from './menu.js';
 import { tick } from './haptics.js';
 import { PRICE_ICONS } from './icons-price.js';
 import { CATALOG } from './catalog.js';
-import { initTrade } from './trade.js';
+import { initTrade, POS_ID } from './trade.js';
 import { initTradeForm } from './trade-form.js';
 import { initChartSettings } from './chart-settings.js';
 import {
@@ -551,6 +551,7 @@ function toggleSignals() {
 
 function syncToolbar({ animate = true } = {}) {
   toolbarEl.dataset.mode = modeKind();
+  if (state.mode !== MODE.TRADE) toolbarEl.classList.remove('is-pos');
   if (state.mode === MODE.TRADE) {
     const o = trade.get();
     if (!o) return;
@@ -1309,7 +1310,7 @@ bubbleEl.addEventListener('click', (ev) => {
 const stepAlert = (dir) => {
   if (state.mode === MODE.TRADE) {
     const o = trade.get();
-    if (!o || o.kind === 'draft' && o.type === 'market') return;
+    if (!o || o.kind === 'position' || o.kind === 'draft' && o.type === 'market') return;
     const p = o.price ?? chart.lastPrice();
     trade.setPrice(o.id, p + dir * ALERT_STEP, { clamp: o.kind === 'tp' || o.kind === 'sl' });
     syncToolbar({ animate: false });
@@ -1560,6 +1561,8 @@ toolbarEl.addEventListener('click', (e) => {
       else if (!delMenuShown) deleteSelected();
       break;
     case 'revert': tick(); trade.revert(trade.selected); syncToolbar({ animate: false }); break;
+    // у позиции: новый TP / SL на ROI 1 % — сразу выделен, тянется, ✓ ставит
+    case 'pos-tp': case 'pos-sl': tick(); selectTrade(trade.addLevel(btn.dataset.act === 'pos-tp' ? 'tp' : 'sl')); break;
     case 'trade-ok': confirmTrade(); break;
     case 'color':
       // Б — шторка стилей индикатора целиком; А — прежняя палитра (deprecated)
@@ -1672,6 +1675,9 @@ trade.onChange = () => syncToolbar({ animate: false });
 
 /** Можно ли применить: что-то поменяли и уровни со своей стороны от цены. */
 function tradeReady(o) {
+  if (o.kind === 'position') {
+    return o.dirty && ['tp', 'sl'].every((k) => trade.validLevel(POS_ID, k, o[k].price));
+  }
   if (o.kind === 'draft') {
     return o.lots >= 1 && ['tp', 'sl'].every((k) => trade.validLevel('draft', k, o[k]));
   }
@@ -1682,10 +1688,13 @@ function tradeReady(o) {
 
 function syncTradeBar(o) {
   const draft = o.kind === 'draft';
+  // позиция: вместо − / + — «+TP» и «+SL», снять нечего, подтверждение жёлтое
+  const pos = o.kind === 'position';
+  toolbarEl.classList.toggle('is-pos', pos);
   const ready = tradeReady(o);
   const buy = o.side === 'buy';
   for (const b of toolbarEl.querySelectorAll('[data-act="revert"]')) {
-    b.hidden = draft;
+    b.hidden = draft || pos;
     b.disabled = !o.dirty;
   }
   for (const b of toolbarEl.querySelectorAll('.tbb [data-act="minus"], .tbb [data-act="plus"]')) {
@@ -1695,14 +1704,14 @@ function syncTradeBar(o) {
   const green = o.kind === 'tp' || (o.kind !== 'sl' && buy);
   const ok = toolbarEl.querySelector('.tbb [data-act="trade-ok"]');
   ok.innerHTML = ICONS[draft ? (buy ? 'arrow-up' : 'arrow-down') : 'check'];
-  ok.classList.toggle('is-buy', green);
-  ok.classList.toggle('is-sell', !green);
+  ok.classList.toggle('is-buy', !pos && green);
+  ok.classList.toggle('is-sell', !pos && !green);
   ok.disabled = !ready;
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
   wide.textContent = draft ? `Заявка на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
-  wide.classList.toggle('is-buy', green);
-  wide.classList.toggle('is-sell', !green);
+  wide.classList.toggle('is-buy', !pos && green);
+  wide.classList.toggle('is-sell', !pos && !green);
   wide.disabled = !ready;
 }
 
