@@ -84,14 +84,25 @@ export function initStyleSheet({ root }) {
   const sets = h('div', 'stylesheet__sets');
   sets.setAttribute('role', 'listbox');
   sets.setAttribute('aria-label', 'Наборы цветов');
-  SETS.forEach((set) => {
-    const b = h('button', 'stylesheet__cell');
-    b.type = 'button';
-    b.dataset.set = set.join(',');
-    b.style.background = `linear-gradient(135deg, ${set[0]} 10%, ${set[1]} 50%, ${set[2]} 90%)`;
-    b.setAttribute('aria-label', `Набор: ${set.join(', ')}`);
-    sets.append(b);
-  });
+  // наборы — общие (SETS) или свои у цели: у «Заливки» MACD Histogram одна
+  // пара рост / падение (5987:120393)
+  let setsKey = '';
+  function fillSets(list) {
+    const key = list.map((x) => x.join(',')).join('|');
+    if (key === setsKey) return;
+    setsKey = key;
+    sets.replaceChildren(...list.map((set) => {
+      const b = h('button', 'stylesheet__cell');
+      b.type = 'button';
+      b.dataset.set = set.join(',');
+      b.style.background = set.length > 2
+        ? `linear-gradient(135deg, ${set[0]} 10%, ${set[1]} 50%, ${set[2]} 90%)`
+        : `linear-gradient(135deg, ${set[0]} 10%, ${set[1] ?? set[0]} 90%)`;
+      b.setAttribute('aria-label', `Набор: ${set.join(', ')}`);
+      return b;
+    }));
+  }
+  fillSets(SETS);
   const grid = h('div', 'stylesheet__grid');
   grid.setAttribute('role', 'listbox');
   grid.setAttribute('aria-label', 'Цвет линии');
@@ -174,6 +185,7 @@ export function initStyleSheet({ root }) {
     target = t;
     titleEl.textContent = t.title;
     wrap.classList.toggle('has-sets', !!t.sets);
+    fillSets(Array.isArray(t.sets) ? t.sets : SETS);
     // заливка — только палитра и прозрачность; значок (фракталы) — ещё
     // толщина, она же размер значка, но без типа линии
     wrap.classList.toggle('is-fill', !!t.fill && !t.width);

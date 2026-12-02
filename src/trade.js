@@ -406,14 +406,12 @@ export function initTrade({ chart, getSwingSeries }) {
     text(t, x0 + wl + wc / 2 + 1, y, 12, 600, L.txt);
     return xe;
   }
-  // ордер: контур, число ордеров у группы или лоты; выделенный — залитый
-  function orderBadge(y, side, t, on) {
-    const T = toneOf(null, side); const c = ctx();
-    chart._font(500, 12, -0.12); const w = Math.max(14, chart._tnumWidth(t) + 8);
-    const xe = badgePath(c, 4.5, y, w, 4);
-    c.fillStyle = on ? T.fill : BG; c.fill(); c.strokeStyle = T.line; c.lineWidth = 1; c.stroke();
-    text(t, 4.5 + w / 2 + 1, y, 12, on ? 600 : 500, on ? '#FFFFFF' : T.txt);
-    return xe;
+  // ордер: число ордеров у группы или лоты — залитый бейдж стороны, как у
+  // новой заявки (FTD-31941 v.4, Line.Position.Badge). От выделения и
+  // нажатия линии бейдж не меняется: меняется только сама линия
+  function orderBadge(y, side, t) {
+    const T = toneOf(null, side);
+    return chart._badge(4, y, t, T.fill, '#FFFFFF', 12, 600, -0.12, 1).right;
   }
   // новая заявка: залитый бейдж с лотами (3.2)
   function draftBadge(y, side, lots) {
@@ -533,7 +531,7 @@ export function initTrade({ chart, getSwingSeries }) {
     }
     for (const G of g.values()) {
       const one = G.ids[0];
-      const line = (price) => ({ id: one.id, y: chart.yOf(price), price, tone: toneOf(null, G.side), badge: (y) => orderBadge(y, G.side, String(G.n > 1 ? G.n : G.lots), false), pct: () => fromLast(price) });
+      const line = (price) => ({ id: one.id, y: chart.yOf(price), price, tone: toneOf(null, G.side), badge: (y) => orderBadge(y, G.side, String(G.n > 1 ? G.n : G.lots)), pct: () => fromLast(price) });
       const moved = G.n === 1 && dirtyOne(one.id, one);
       drawWithGhost(moved ? line(one.price) : null, line(G.price), 'default', dimOf(one.id));
     }
@@ -548,7 +546,7 @@ export function initTrade({ chart, getSwingSeries }) {
     }
     if (sel) {
       const e = eff(sel.id, sel);
-      const line = (price, lots) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, String(lots), true), pct: () => fromLast(price) });
+      const line = (price, lots) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, String(lots)), pct: () => fromLast(price) });
       drawWithGhost(line(sel.price, sel.lots), line(e.price, e.lots), stateOf(sel.id), 1);
     }
   }

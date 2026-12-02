@@ -27,11 +27,14 @@
 .charttb:not([data-mode="trade"]) .tbb[data-for="trade"] { display: none; }
 .tbb__btn.is-revert svg { transform: scaleX(-1); }
 .tbb__btn[hidden] { display: none; }
-/* подтвердить — Button M Primary (жёлтая), как «+» у алерта; у новой
-   заявки тоже: она ещё не на бирже, сторона — стрелкой ↑ / ↓ */
+/* подтвердить — круглая Button M; цвет — стороны (ниже, .is-buy / .is-sell) */
 .tbb__btn.is-ok { background: var(--bg-brand-default); color: var(--text-onbrand-default); border-radius: 1000px; }
 button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); background-blend-mode: normal; }
 .tbb__btn.is-ok:disabled { opacity: 1; background: var(--alpha-base-24); color: var(--text-base-tertiary); }
+/* подтверждение — цвета стороны, не жёлтая (FTD-31941 v.4): покупка и TP —
+   bg/positive, продажа и SL — bg/negative */
+.tbb__btn.is-ok.is-buy:not(:disabled), .tradeok.is-buy:not(:disabled) { background: var(--bg-positive-default); color: var(--text-onpositive-default, #fff); }
+.tbb__btn.is-ok.is-sell:not(:disabled), .tradeok.is-sell:not(:disabled) { background: var(--bg-negative-default); color: var(--text-onnegative-default, #fff); }
 
 /* футер шторки: корзина и широкая главная кнопка */
 .charttb[data-mode="trade"] .advfoot__group:not(:first-of-type):not(.is-trade) { display: none; }
@@ -225,8 +228,10 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
    выставленные — названием цвета стороны, и в шторке тоже */
 /* шторка новой заявки (Figma 573:121654): вкладки Купить / Продать с
    подчёркиванием, блоки 16 через 16, подписи — 12/16 text/base/default */
-.tradeform.is-draft { gap: 16px; }
-.tradetabs { display: flex; margin: -8px 0 4px; }
+/* блоки новой заявки — через 24, как в макете (573:121654: вкладки, цена,
+   TP, SL и счёт) */
+.tradeform.is-draft { gap: 24px; }
+.tradetabs { display: flex; margin: -8px 0 0; }
 .tradetabs__btn {
   flex: 1 1 0; height: 48px; position: relative;
   font-size: 17px; font-weight: 500; letter-spacing: -.4px; color: var(--text-base-secondary);
@@ -245,7 +250,11 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
    bg/base/default, radius/l 16, pl 12 pr 16, gap 8, тень cardLow; иконка
    20, имя и оценка — Body 14 Medium; Slider indicator: py 12, активная 16,
    остальные 8 через 4 (#4F4F59 · 56 %) */
-.acccar { margin: -16px -20px 0; padding-top: 8px; }
+/* до карточки — 24, как между блоками формы (Figma: Frame 7 pb 16 +
+   pt 8 карусели): gap формы 24 + pt 8 − 8 */
+.acccar { margin: -8px -20px 0; padding-top: 8px; }
+/* счёт выставленной заявки — одна карточка во всю ширину формы, через 24 */
+.accfix > .acccell { width: 100%; }
 .acccar__track {
   display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory; scroll-padding: 0 20px; padding: 0 20px 8px;

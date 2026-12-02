@@ -110,7 +110,8 @@ const typeOf = (id) => LINE_TYPES.find((t) => t.id === id) ?? LINE_TYPES[0];
 const lineChanged = (st, base) => st.width !== base.width || st.opacity !== base.opacity
   || st.type !== base.type || st.color.toUpperCase() !== base.color.toUpperCase();
 const fillChanged = (st, base) => st.opacity !== base.opacity || st.width !== base.width
-  || st.color.toUpperCase() !== base.color.toUpperCase();
+  || st.color.toUpperCase() !== base.color.toUpperCase()
+  || (st.color2 ?? '').toUpperCase() !== (base.color2 ?? '').toUpperCase();
 /* Селекторы и свичи — не Slider-Input, а ячейки в списке редких настроек */
 const isCellField = (f) => f?.kind === 'select' || f?.kind === 'bool';
 
@@ -167,7 +168,7 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
     const styles = lineStyles(d);
     if (cur?.d.id !== d.id) bodyEl.scrollTop = 0;   // другой индикатор — с начала
     const b = variant() === 'b';
-    cur = { d, key: keyOf(d), params: [], widths: [], colors: [], kinds: [], rows: [], styleRows: [], fills: [], selects: [], bools: [], signals: null };
+    cur = { d, key: keyOf(d), params: [], widths: [], colors: [], kinds: [], rows: [], styleRows: [], fills: [], selects: [], bools: [], deps: [], signals: null };
     bodyEl.textContent = '';
     const form = h('div', `advform${b ? ' is-b' : ''}`);
     if (b) { buildB(d, set, styles, form); return; }
@@ -180,7 +181,7 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
         label: f.label, min: f.min, max: f.max, smax: f.smax, step: f.step, value: d.params[i],
         onChange(v) {
           d.params[i] = v;
-          if (i === 0 && f.kind === 'int') d.period = v;
+          if (i === 0 && f.kind === 'int' && !f.shift) d.period = v;
           onChange(d, 'params');
         },
       });
@@ -236,21 +237,46 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
   function buildB(d, set, styles, form) {
     // ── параметры: Indicator.Settings, разрыв br — новый список ──
     let list = null;
-    set.fields.forEach((f, i) => {
-      if (!f || isCellField(f)) return;
-      if (!list || f.br) { list = h('div', 'advlist2'); form.append(list); }
+    const paramRow = (f, i) => {
       const s = slider({
         label: f.label, min: f.min, max: f.max, smax: f.smax, step: f.step, value: d.params[i], cell: true,
+        signed: !!f.signed,
         onChange(v) {
           d.params[i] = v;
-          if (i === 0 && f.kind === 'int') d.period = v;
+          if (i === 0 && f.kind === 'int' && !f.shift) d.period = v;
           onChange(d, 'params');
         },
       });
       const row = h('div', 'advrow');
       row.append(s.el);
-      list.append(row);
       cur.params.push({ s, i, row });
+      return row;
+    };
+    set.fields.forEach((f, i) => {
+      // поле при свиче (showIf) — в списке своего свича, ниже
+      if (!f || isCellField(f) || f.showIf != null) return;
+      if (!list || f.br) { list = h('div', 'advlist2'); form.append(list); }
+      list.append(paramRow(f, i));
+    });
+    // Свич own — своим списком после полей, его поля (showIf) — под ним и
+    // только когда он включён: пока выключен, они на линию не влияют
+    // (EVWMA: «Использовать константу» → «Константа»)
+    set.fields.forEach((f, i) => {
+      if (f?.kind !== 'bool' || !f.own) return;
+      const box = h('div', 'advlist2');
+      const l = h('label', 'advcell', `<span class="advcell__label">${esc(f.label)}</span><input type="checkbox" class="switch">`);
+      const sw = l.querySelector('input');
+      box.append(l);
+      const deps = set.fields.map((g, j) => (g?.showIf === i ? paramRow(g, j) : null)).filter(Boolean);
+      box.append(...deps);
+      for (const row of deps) cur.deps.push({ row, i });
+      sw.addEventListener('change', () => {
+        d.params[i] = sw.checked;
+        for (const row of deps) row.hidden = !sw.checked;
+        onChange(d, 'params');
+      });
+      cur.bools.push({ sw, i });
+      form.append(box);
     });
 
     // ── стили: Indicator.Style — строки как поля стиля у Финама (styleRows):
@@ -279,11 +305,17 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
       look.append(row);
       cur.fills.push({ icon: cell.querySelector('.stylecell__icon'), row });
     });
+    // заливка не в конце, а после строки fillAt (MACD Histogram: «Сигнальная
+    // линия», «Заливка», «Нулевая линия» — как в макете)
+    if (set.fillAt != null && cur.fills.length) {
+      const ref = cur.styleRows[set.fillAt]?.row ?? null;
+      for (const { row } of cur.fills) look.insertBefore(row, ref);
+    }
     form.append(look);
 
     // ── редкие: селекторы (тип цены, тип MA…), свичи и сигналы — одним списком ──
     const cells = h('div', 'advcells is-list');
-    rareCells(d, set, cells);
+    rareCells(d, set, cells, true);
     if (cells.childElementCount) form.append(cells);
 
     const desc = h('div', 'advgroup advabout');
@@ -297,8 +329,9 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
   /** Ячейки редких настроек: селектор на каждое поле select (подпись,
       значение и стрелки — как «Тип цены» в макете), свич на bool и
       «Сигналы», если они есть у индикатора. */
-  function rareCells(d, set, cells) {
+  function rareCells(d, set, cells, skipOwn = false) {
     set.fields.forEach((f, i) => {
+      if (skipOwn && f?.own) return;   // Б: свич со своими полями — отдельным списком (buildB)
       if (f?.kind === 'select') {
         const btn = h('button', 'advcell',
           `<span class="advcell__label">${esc(f.label)}</span><span class="advcell__pick"><span class="advcell__value"></span>${ICONS['chevron-up-down']}</span>`);
@@ -353,9 +386,11 @@ export function initAdvForm({ bodyEl, frameEl, catalog, hasSignals, onChange, on
       b.style.color = styles[k].color;
     });
     const fills = fillStyles(d);
-    cur.fills.forEach(({ icon }, k) => { icon.innerHTML = styleIcon([fills[k].color], fills[k].opacity); });
+    // пара (столбцы MACD Histogram) — иконка градиентом рост → падение
+    cur.fills.forEach(({ icon }, k) => { icon.innerHTML = styleIcon([fills[k].color, fills[k].color2 ?? fills[k].color], fills[k].opacity); });
     for (const { el, i } of cur.selects) el.textContent = String(d.params[i]).toUpperCase();
     for (const { sw, i } of cur.bools) sw.checked = !!d.params[i];
+    for (const { row, i } of cur.deps) row.hidden = !d.params[i];
     if (cur.signals) cur.signals.checked = !!d.signals;
 
     // точки у полей, отличных от умолчаний

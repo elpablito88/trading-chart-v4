@@ -1,7 +1,7 @@
 /**
- * Расчёт индикаторов, которые рисуются поверх цены (placement = overlay в
- * каталоге, src/catalog.js). Индикаторы отдельной панели (RSI, MACD…) — отдельная
- * задача, здесь их нет.
+ * Расчёт индикаторов: поверх цены (placement = overlay в каталоге,
+ * src/catalog.js) и в отдельной панели (pane: true — рисует SubChart,
+ * src/sub-chart.js; здесь MACD Histogram, остальные — src/pane-indicators.js).
  *
  * compute(series, params) возвращает:
  *   main  — основная линия: по ней легенда, бейдж на шкале, маркеры выделения;
@@ -11,7 +11,9 @@
  *   fill  — заливка между двумя линиями [a, b] (облако Ишимоку);
  *   marks — значки на свечах [{ i, price, up, text }] (фракталы, паттерны);
  *   vbp   — профиль объёма по ценам, считается при отрисовке по видимым свечам;
- *   volume — main в единицах объёма (рисуется в зоне объёмов).
+ *   volume — main в единицах объёма (рисуется в зоне объёмов);
+ *   hist  — столбцы гистограммы от нуля (индикаторы отдельной панели);
+ *   signals — свои сигналы [{ i, bull, kind }] вместо пересечения цены с main.
  * Сдвинутые вперёд линии (DMA, Аллигатор, Ишимоку) за последней свечой не
  * продолжаются — как и всё остальное на графике.
  *
@@ -438,13 +440,15 @@ function frama(s, p, x = s.c) {
   return out;
 }
 
-function gaussMa(x, p) {
+/** Гауссово сглаживание, как у Финама (GAUSS_MA: Коэффициент, Степень):
+ *  вес свечи j назад — exp(Коэффициент · j^Степень); по умолчанию
+ *  −0,001 и 2 — классический гауссов колокол exp(−j² / 2σ²) c σ ≈ 22. */
+function gaussMa(x, p, coef = -0.001, pow = 2) {
   const n = x.length;
   const out = NaNs(n);
-  const sigma = p / 4;
   const w = [];
   let ws = 0;
-  for (let j = 0; j < p; j++) { const v = Math.exp(-(j * j) / (2 * sigma * sigma)); w.push(v); ws += v; }
+  for (let j = 0; j < p; j++) { const v = Math.exp(coef * j ** pow); w.push(v); ws += v; }
   for (let i = p - 1; i < n; i++) {
     let s = 0;
     for (let j = 0; j < p; j++) s += x[i - j] * w[j];
@@ -510,7 +514,16 @@ function vwma(s, p) {
   return out;
 }
 
-function evwma(s, p) {
+/**
+ * EVWMA (Fries): EVWMA = ((N − V)·EVWMA₋₁ + V·P) / N — каждая свеча
+ * сдвигает среднюю на долю своего объёма V в «объёме» N. N, как у Финама
+ * (поля EVWMA и их показ в заголовке — из движка графика): с «Использовать
+ * константу» — Константа; без — Множитель × средний объём за Период
+ * (по умолчанию 9 × за 9 — объём за период целиком). Множитель 0 — так же,
+ * как равный периоду: иначе N = 0 и средняя просто повторяла бы цену.
+ * Объём свечи больше N — средняя встаёт на цену.
+ */
+function evwma(s, p, mult = 0, cst = 0, useC = false) {
   const n = s.length;
   const out = NaNs(n);
   let vs = 0;
@@ -518,8 +531,10 @@ function evwma(s, p) {
     vs += s.v[i];
     if (i >= p) vs -= s.v[i - p];
     if (i < p - 1) continue;
+    const N = useC ? cst : mult > 0 ? (mult * vs) / p : vs;
+    const v = s.v[i];
     const prev = Number.isNaN(out[i - 1]) ? s.c[i] : out[i - 1];
-    out[i] = vs ? ((vs - s.v[i]) * prev + s.v[i] * s.c[i]) / vs : s.c[i];
+    out[i] = N > v ? ((N - v) * prev + v * s.c[i]) / N : s.c[i];
   }
   return out;
 }
@@ -541,19 +556,33 @@ function vwap(s, pt = 'Typical') {
 }
 
 /** Day MA: средняя последних p дневных закрытий, ступенькой внутри дня. */
-function dayMa(s, p) {
+/**
+ * Day MA (Финам DAY_MA): скользящая средняя по ценам внутри дня — период
+ * растёт с каждой новой свечой сессии (n-я свеча — средняя по n) и
+ * сбрасывается в начале дня. Тип средней: SMA — среднее с начала дня,
+ * WMA — веса 1…n к новым, EMA — α = 2 / (n + 1), SMMA при растущем периоде
+ * (α = 1 / n) совпадает с SMA. На дневных и старше свечах не строится
+ * (как у Финама): внутри одной свечи дня считать нечего.
+ */
+function dayMa(s, maType, x) {
   const n = s.length;
   const out = NaNs(n);
-  const closes = [];
-  let day = Math.floor(s.t[0] / 86400);
+  if (n < 2 || s.t[1] - s.t[0] >= 86400) return out;
+  let day = null;
+  let k = 0;
+  let sum = 0;
+  let wsum = 0;
+  let e = 0;
   for (let i = 0; i < n; i++) {
     const d = Math.floor(s.t[i] / 86400);
-    if (d !== day) { closes.push(s.c[i - 1]); day = d; }
-    if (closes.length >= p) {
-      let sum = 0;
-      for (let j = closes.length - p; j < closes.length; j++) sum += closes[j];
-      out[i] = sum / p;
-    }
+    if (d !== day) { day = d; k = 0; sum = 0; wsum = 0; }
+    k++;
+    const v = x[i];
+    sum += v;
+    wsum += k * v;
+    if (maType === 'WMA') out[i] = wsum / (k * (k + 1) / 2);
+    else if (maType === 'EMA') { e = k === 1 ? v : e + (2 / (k + 1)) * (v - e); out[i] = e; }
+    else out[i] = sum / k;
   }
   return out;
 }
@@ -610,6 +639,14 @@ function slope(v) {
 const sloped = (main) => ({ main, trend: slope(main), lines: [] });
 
 /**
+ * MACD Histogram — как в движке Финама (MACDHistogramIndicator,
+ * MACDHistogramCalculator): MACD = MA(быстрый) − MA(медленный) по типу MA
+ * и типу цены — столбцы; сигнальная линия — MA от MACD по типу сигнала;
+ * сигналы — где MACD пересекает сигнальную линию (третий ряд движка,
+ * MACD − сигнал, через ноль). Нулевая линия — дополнительная линия со своим
+ * стилем (пунктир по умолчанию).
+ */
+/**
  * id из каталога → { params, compute }. Первый параметр — период, если он
  * есть. params показываются в менеджере: «(20, 2, CLOSE)». Имена — из
  * каталога (src/catalog.js): shortName для легенды, tag для тегов.
@@ -644,10 +681,15 @@ export const OVERLAYS = {
     },
   },
   VWMA: { params: [9, 0, 'Close'], compute: (s, [p, k, pt]) => one(shift(vwma(withPrice(s, pt), p), k)) },
-  EVWMA: { params: [9, 0, 'Close'], compute: (s, [p, k, pt]) => one(shift(evwma(withPrice(s, pt), p), k)) },
+  // Период, Множитель, Константа, Использовать константу, Сдвиг, Тип цены — как у Финама
+  EVWMA: {
+    params: [9, 9, 1000, false, 0, 'Close'],
+    compute: (s, [p, mu, cst, useC, k, pt]) => one(shift(evwma(withPrice(s, pt), p, mu, cst, useC), k)),
+  },
   KAMA: { params: [10, 2, 30, 0, 'Close'], compute: (s, [p, f, sl, k, pt]) => one(shift(kama(price(s, pt), p, f, sl), k)) },
   FRAMA: { params: [14, 0, 'Close'], compute: (s, [p, k, pt]) => one(shift(frama(s, p, price(s, pt)), k)) },
-  GAUSS_MA: { params: [9, 0, 'Close'], compute: (s, [p, k, pt]) => one(shift(gaussMa(price(s, pt), p), k)) },
+  // Период, Коэффициент, Степень, Сдвиг, Тип цены — как у Финама
+  GAUSS_MA: { params: [9, -0.001, 2, 0, 'Close'], compute: (s, [p, c, pw, k, pt]) => one(shift(gaussMa(price(s, pt), p, c, pw), k)) },
   // две линии, как в описании Финама: основная медленная — по наклону
   // («Участок роста» / «Участок снижения»), Base Line — быстрая (L0)
   LAGUERRE_FILTER: {
@@ -661,12 +703,24 @@ export const OVERLAYS = {
   VIDYA: { params: [12, 9, 0, 'Close'], compute: (s, [p, c, k, pt]) => one(shift(vidya(price(s, pt), p, c), k)) },
   MOVING_MEDIAN: { params: [9, 0, 'Close'], compute: (s, [p, k, pt]) => one(shift(median(price(s, pt), p), k)) },
   // исходная средняя и она же со сдвигом (Displace у Финама — в обе
-  // стороны, −2000…2000); пересечения — сигналы
+  // стороны, −2000…2000). Пересечения — значки, как у Финама: средняя
+  // снизу вверх через смещённую — «Сигнал покупки» (▲ под свечой), сверху
+  // вниз — «Сигнал продажи» (▼ над ней). Это не кнопка «Сигналы» —
+  // значки часть индикатора, их цвет и размер в стилях (fills)
   DMA: {
     params: [13, 8, 'SMA', 'Close'],
     compute: (s, [p, k, mt, pt]) => {
       const m = maOf(mt)(price(s, pt), p);
-      return { main: m, lines: [{ v: shift(m, k), style: 'line', alpha: 0.6 }] };
+      const dm = shift(m, k);
+      const marks = [];
+      for (let i = 1; i < s.length; i++) {
+        const a = m[i - 1] - dm[i - 1];
+        const b = m[i] - dm[i];
+        if (Number.isNaN(a) || Number.isNaN(b)) continue;
+        if (a <= 0 && b > 0) marks.push({ i, price: s.l[i], up: false, inward: true, fs: 0 });
+        else if (a >= 0 && b < 0) marks.push({ i, price: s.h[i], up: true, inward: true, fs: 1 });
+      }
+      return { main: m, lines: [{ v: dm, style: 'line', alpha: 0.6 }], marks };
     },
   },
   // IMA — средняя по цене с весами Open / High / Low / Close (у Финама
@@ -680,7 +734,8 @@ export const OVERLAYS = {
     },
   },
   UMA: { params: [20, 'Median'], compute: (s, [p, pt]) => one(sma(price(s, pt), p)) },
-  DAY_MA: { params: [5], compute: (s, [p]) => stopLine(one(dayMa(s, p))) },
+  // сдвиг, тип MA и тип цены — как у Финама (по умолчанию 0, EMA, Close)
+  DAY_MA: { params: [0, 'EMA', 'Close'], compute: (s, [k, mt, pt]) => one(shift(dayMa(s, mt, price(s, pt)), k)) },
   // средняя и сигнальная линия — средняя от неё, у каждой свой сдвиг
   MA_BY_MA: {
     params: [10, 15, 0, 0, 'Close', 'SMA'],
@@ -898,6 +953,7 @@ export const OVERLAYS = {
   RESISTANCE_LINE: { params: [5], compute: (s, [w]) => trendLine(s, w, true) },
   CANDLE_PATTERNS: { params: ['Engulfing', 'Hammer', 'Doji'], compute: (s) => patterns(s) },
   VOLUME_BY_PRICE: { params: [10], compute: (s, [rows]) => ({ main: NaNs(s.length), lines: [], vbp: rows, noValue: true }) },
+  // отдельная панель (SubChart) — в src/pane-indicators.js
 };
 
 /* ── Расширенные настройки ────────────────────────────────── */
@@ -913,9 +969,11 @@ export const OVERLAYS = {
    ходовые периоды 7–200 (SMA 200 — классика), сдвиг обычно однозначный.
    Больше — с клавиатуры или в точном режиме, до max. */
 const PERIOD = (label = 'Период', max = 2000, min = 2) => ({ label, kind: 'int', min, max, smax: Math.min(max, 200), step: 1 });
-const SHIFT = (label = 'Сдвиг', br = false, min = 0) => ({ label, kind: 'int', min, max: 2000, smax: 50, step: 1, br });
+// shift — сдвиг, а не период: в имя индикатора («SMA20») не идёт (chart.js)
+const SHIFT = (label = 'Сдвиг', br = false, min = 0) => ({ label, kind: 'int', min, max: 2000, smax: 50, step: 1, br, shift: true });
 const NUM = (label, min, max, step) => ({ label, kind: 'num', min, max, step });
 const SELECT = (label, options) => ({ label, kind: 'select', options });
+const BOOL = (label) => ({ label, kind: 'bool' });
 const PRICE = SELECT('Тип цены', PRICES);
 // у ATR Trail и Chandelier в списке Финама нет High и Low
 const PRICE_TS = SELECT('Тип цены', PRICES.filter((p) => p !== 'High' && p !== 'Low'));
@@ -964,7 +1022,14 @@ const SLOPE = { trend: true, trendUp: 0, lineLabels: ['Линия роста', '
  * заголовке карусели (Alligator(13,8,5)).
  */
 export const SETTINGS = {
-  SMA: MA, EMA: MA, WMA: MA, SMMA: MA, VWMA: MA, EVWMA: MA,
+  SMA: MA, EMA: MA, WMA: MA, SMMA: MA, VWMA: MA,
+  // в заголовке, как у Финама: с константой — она вместо периода и множителя
+  EVWMA: {
+    // свич own — своим списком, «Константа» (showIf) — под ним, когда включён
+    fields: [PERIOD('Период', 2000, 2), NUM('Множитель', 0, 50, 0.1), { ...NUM('Константа', 1, 1e9, 0.1), smax: 10000, showIf: 3 },
+      { ...BOOL('Использовать константу'), own: true }, SHIFT(), PRICE],
+    titleParams: ([p, mu, cst, useC, k, pt]) => (useC ? [cst, k, pt] : [p, mu, k, pt]),
+  },
   // строки — в порядке Финама: EMA, EMA от EMA, DEMA (основная — последней)
   DEMA: {
     ...MA,
@@ -972,7 +1037,12 @@ export const SETTINGS = {
     styleGroups: [{ label: 'Линия EMA', lines: [1] }, { label: 'EMA от EMA', lines: [2] }, { label: 'Линия DEMA', lines: [0] }],
   },
   HMA: { ...MA, ...SLOPE },
-  GAUSS_MA: MA, MOVING_MEDIAN: MA, FRAMA: MA,
+  MOVING_MEDIAN: MA, FRAMA: MA,
+  // коэффициент обычно отрицательный — знак тапом по полю (signed), как у
+  // смещения цены алерта; шаг 0,001 и 1 — как в приложении («−0,001», «2»)
+  GAUSS_MA: {
+    fields: [PERIOD('Период', 2000, 2), { ...NUM('Коэффициент', -1, 1, 0.001), signed: true }, NUM('Степень', 0, 10, 1), SHIFT(), PRICE],
+  },
   ZERO_LAG_MA: { fields: [PERIOD('Период 1'), PERIOD('Период 2'), SHIFT(), MA_TYPE, PRICE] },
   KAMA: { fields: [PERIOD(), PERIOD('Быстрый'), PERIOD('Медленный'), SHIFT(), PRICE] },
   LAGUERRE_FILTER: {
@@ -982,7 +1052,14 @@ export const SETTINGS = {
     colors: ['grow', 'fall', 'indicator'],
   },
   VIDYA: { fields: [PERIOD('Период EMA'), PERIOD('Период CMO'), SHIFT(), PRICE] },
-  DMA: { fields: [PERIOD(), SHIFT('Сдвиг', false, -2000), MA_TYPE, PRICE], lines: ['основная', 'смещённая'], colors: [0, 1] },
+  // подписи и сигналы — как в стилях Финама; границы у треугольников
+  // («Показывать границу») на бою не видно — не делаем
+  DMA: {
+    fields: [PERIOD(), SHIFT('Сдвиг', false, -2000), MA_TYPE, PRICE],
+    lines: ['основная', 'смещённая'], lineLabels: ['Линия', 'Линия смещения'], colors: [0, 1],
+    // width — размер треугольника 1–5, как у фракталов; цвета — рост и падение
+    fills: [{ label: 'Сигнал покупки', opacity: 1, width: 1 }, { label: 'Сигнал продажи', opacity: 1, width: 1 }],
+  },
   IMA: {
     fields: [PERIOD(), SHIFT(), MA_TYPE,
       NUM('Вес Open', 0, 10, 0.1), NUM('Вес High', 0, 10, 0.1), NUM('Вес Low', 0, 10, 0.1), NUM('Вес Close', 0, 10, 0.1)],
@@ -990,7 +1067,7 @@ export const SETTINGS = {
   },
   // UMA и Day MA у Финама считаются иначе (по старшим таймфреймам) — пока свои
   UMA: MA_FIELDS_LEGACY(),
-  DAY_MA: { fields: [PERIOD('Период, дней', 500, 1)] },
+  DAY_MA: { fields: [SHIFT(), MA_TYPE, PRICE] },
   MA_BY_MA: {
     fields: [PERIOD(), PERIOD('Период сигнала'), SHIFT('Сдвиг', true), SHIFT('Сдвиг сигнала'), PRICE, MA_TYPE],
     lines: ['основная', 'сигнал'],
@@ -1098,6 +1175,25 @@ export const SETTINGS = {
     noLines: true,
     fills: [{ label: 'Рост', opacity: 0.18 }, { label: 'Падение', opacity: 0.18 }],
     styleTitle: 'Профиль',
+  },
+
+  // ── отдельная панель ──
+  // Figma «MACD Histogram» (5987:118607): три периода, стили «Сигнальная
+  // линия», «Заливка» (столбцы: пара рост / падение, только палитра и
+  // прозрачность — 5987:120393), «Нулевая линия» (толщина и тип, пунктир —
+  // 5987:120585); ниже тип цены, тип MA, тип сигнала и сигналы. Имя — как в
+  // легенде макета: «MACD Histo», в карусели «MACD Histo (12,26,9)»
+  MACD_HISTOGRAM: {
+    name: 'MACD Histo',
+    titleN: 3,          // в карусели только периоды: «MACD Histo (12,26,9)»
+    fields: [PERIOD('Быстрый период'), PERIOD('Медленный период'), PERIOD('Период сигнала'), PRICE, MA_TYPE, SELECT('Тип сигнала', MA_TYPES)],
+    lines: ['сигнальная', 'нулевая'],
+    lineLabels: ['Сигнальная линия', 'Нулевая линия'],
+    colors: ['indicator', 'zero'],
+    lineTypes: ['solid', 'dash-long'],
+    color: '#9C27B0',   // Palette / Color, ряд 4 — сигнальная линия в макете
+    fills: [{ label: 'Заливка', opacity: 1, pair: true }],
+    fillAt: 1,          // «Заливка» — между сигнальной и нулевой линией
   },
 };
 
@@ -1213,3 +1309,9 @@ export function styleRows(cat, n) {
     idx: [k],
   }));
 }
+
+// для расчётов отдельной панели (src/pane-indicators.js)
+export {
+  NaNs, price, maOf, smma, wma, atr, highest, lowest, rollStd, shift, linreg,
+  PERIOD, NUM, SELECT, BOOL, PRICE, MA_TYPE,
+};

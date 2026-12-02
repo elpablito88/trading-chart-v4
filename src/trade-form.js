@@ -99,6 +99,22 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     el.addEventListener('click', (e) => { const b = e.target.closest('.tradetabs__btn'); if (b && b.getAttribute('aria-selected') !== 'true') { tick(); onPick(b.dataset.v); } });
     return { el, set(v) { for (const b of el.children) b.setAttribute('aria-selected', String(b.dataset.v === v)); } };
   }
+  /** Счёт выставленной заявки (ордер, TP / SL): поменять его уже нельзя —
+   *  одна карточка Account.Cell 48 без листания и индикатора слайдера. */
+  function accountFixed() {
+    const el = h('div', 'accfix');
+    const c = h('div', 'acccell', '<img class="acccell__ic" alt=""><span class="acccell__n"></span><span class="acccell__b tnum"></span>');
+    el.append(c);
+    return {
+      el,
+      set(k) {
+        const a = ACCS[k];
+        c.querySelector('.acccell__ic').src = `assets/acc/${a.iis ? 'iis' : k === 0 ? 'wallet-star' : 'wallet'}.svg`;
+        c.querySelector('.acccell__n').textContent = a.n;
+        c.querySelector('.acccell__b').textContent = money(a.bal ?? 0);
+      },
+    };
+  }
   /** Account.Carousel (Kit.FinamTrade, 🟢 v.1.0.0): карточки Account.Cell 48
    *  (иконка 20, имя и оценка — Body 14 Medium), листаются вбок со снапом,
    *  соседняя выглядывает справа; Slider indicator снизу. Один на всех
@@ -275,7 +291,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
 
     f.pos = infoCell('Позиция');
     const info = h('div', 'advlist2'); info.append(f.pos.el);
-    f.accs = accountCards();
+    f.accs = accountFixed();
     root.append(main, pair, info, f.accs.el);
     return { root, f };
   }
@@ -303,7 +319,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     f.msg = msg();
     const block = h('div', 'tradeblock'); block.append(list(f.price, f.lots), f.msg);
     f.lv = levelSwitches(o.id, (k) => trade.get(o.id)?.[k] ?? null, (k, v) => trade.setOrderLevel(o.id, k, v));
-    f.accs = accountCards();
+    f.accs = accountFixed();
     root.append(block, ...f.lv.blocks, f.accs.el);
     return { root, f };
   }

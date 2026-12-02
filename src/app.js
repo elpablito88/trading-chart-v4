@@ -36,7 +36,7 @@ import { initKeypad, KEYPAD_H } from './keypad.js';
 import { initStyleSheet, spreadSet } from './style-sheet.js';
 import { applyPanelRadius } from './screen-corner.js';
 import { SliderInput } from './slider-input.js';
-import { lineStyles, fillStyles, spreadForIndicator, applyLineColors } from './chart.js';
+import { lineStyles, fillStyles, defaultFillStyle, defaultLineStyle, isLevelLine, spreadForIndicator, applyLineColors } from './chart.js';
 import { SETTINGS } from './indicators.js';
 import { colorIcon, styleIcon } from './icons.js';
 import { isMenuScrubbing } from './menu.js';
@@ -205,7 +205,10 @@ function toAimDrag() {
 
 function toAimIdle() {
   state.mode = MODE.AIM_IDLE;
-  showBubble();
+  // в секции отдельной панели баббла нет: купить или поставить алерт по
+  // значению осциллятора нельзя
+  if (chart.aimPane) hideBubble();
+  else showBubble();
 }
 
 /* ── Выделение: алерт или индикатор ───────────────────────── */
@@ -727,7 +730,7 @@ function setAlertPrice(price, { fromForm = false } = {}) {
 function hitObject(p) {
   const bell = chart.alertBellAt(p.x, p.y);
   if (bell) return { kind: 'alert', id: bell.id };
-  const legend = chart.legendAt(p.x, p.y);
+  const legend = chart.legendAt(p.x, p.y) ?? chart.paneLegendAt(p.x, p.y);
   if (legend) return { kind: 'indicator', id: legend.id };
   const alertLine = chart.variant === 'b' && chart.alertLineAt(p.x, p.y);
   if (alertLine) return { kind: 'alert', id: alertLine.id };
@@ -741,7 +744,7 @@ function hitObject(p) {
 function hitAny(p) {
   const bell = chart.alertBellAt(p.x, p.y);
   if (bell) return { kind: 'alert', id: bell.id };
-  if (!chart.legendAt(p.x, p.y)) {
+  if (!chart.legendAt(p.x, p.y) && !chart.paneLegendAt(p.x, p.y)) {
     const t = trade.objectAt(p);
     if (t) return { kind: 'trade', id: t };
   }
@@ -766,6 +769,10 @@ let pinch = null;
 let scaleDrag = null;
 // касание забрал слой торговли (тянут TP / SL или полосу заявки)
 let tradeTouch = false;
+// разделитель секции отдельной панели под пальцем: снимок высот (src/chart.js)
+let dividerDrag = null;
+// пан начат в секции с ручной шкалой — по вертикали двигается она
+let panPane = null;
 // вертикальный свайп по графику скроллит экран, когда график выше стандартного
 let vscroll = false;
 let startClientY = 0;
@@ -784,7 +791,7 @@ let aimAnchor = null;
 function moveAim(x, y) {
   aimPos = {
     x: Math.max(0, Math.min(chart.plotW, x)),
-    y: Math.max(2, Math.min(chart.priceH - 2, y)),
+    y: Math.max(2, Math.min(chart.panesBottom - 2, y)),
   };
   chart.setAim(aimPos.x, aimPos.y);
   syncOhlcBar();
@@ -806,7 +813,8 @@ function stopAnim() {
 // dy — только в ручном масштабе: тогда график свободно двигается и по
 // вертикали, как в боевом приложении; в «Авто» высоту ведёт автомасштаб
 function applyPan(delta, dy = 0) {
-  if (dy && chart.manualScale) chart.panPrice(dy);
+  if (dy && panPane) { if (panPane.manualScale) panPane.panBy(dy); }
+  else if (dy && chart.manualScale) chart.panPrice(dy);
   let p = chart.pan + delta;
   const { min, max } = chart.panBounds();
   if (p < min) p = min + (p - min) * RUBBER;
@@ -870,10 +878,59 @@ function animStep(now) {
    той же кривой, что и карусель, — ease-out cubic за RETURN_MS. */
 const returnBtnEl = $('#chartReturn');
 const autoBtnEl = $('#chartAuto');
+// «Авто» у секций отдельной панели — копии кнопки графика у низа их шкалы
+const paneAutoEls = new Map();
+const watermarkEl = document.querySelector('.watermark');
+let watermarkLift = 0;
+let panesOffset = -1;
 chart.onDraw = () => {
   const show = chart.pan > chart.w * RETURN_AFTER;
   if (show !== returnBtnEl.classList.contains('is-shown')) returnBtnEl.classList.toggle('is-shown', show);
   if (chart.manualScale !== autoBtnEl.classList.contains('is-shown')) autoBtnEl.classList.toggle('is-shown', chart.manualScale);
+  // под графиком цены — секции: кнопки и водяной знак поднимаются над ними
+  const below = chart.h - chart.priceH;
+  if (below !== panesOffset) {
+    panesOffset = below;
+    autoBtnEl.style.bottom = `${below}px`;
+    returnBtnEl.style.bottom = `${below + 7}px`;
+  }
+  // водяной знак — над секциями (у каждого варианта свой отступ в
+  // styles.css, сюда только добавка); теги скрытых индикаторов занимают
+  // его угол — тогда знак прячем, а не поднимаем
+  const wmLift = below - M.timelineH;
+  if (watermarkEl && wmLift !== watermarkLift) {
+    watermarkLift = wmLift;
+    watermarkEl.style.setProperty('--lift', `${wmLift}px`);
+  }
+  const wmHide = chart.hiddenTagsH > 0;
+  if (watermarkEl && wmHide !== watermarkEl.hidden) watermarkEl.hidden = wmHide;
+  const panes = chart.panes;
+  for (const [id, el] of paneAutoEls) {
+    if (!panes.some((sc) => sc.d.id === id)) { el.remove(); paneAutoEls.delete(id); }
+  }
+  for (const sc of panes) {
+    let el = paneAutoEls.get(sc.d.id);
+    if (!el) {
+      el = autoBtnEl.cloneNode(true);
+      el.removeAttribute('id');
+      el.classList.remove('is-shown');
+      el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      const id = sc.d.id;
+      el.querySelector('button').addEventListener('click', () => {
+        tick();
+        const pane = chart.subs.get(id);
+        if (pane) pane.manualScale = false;   // шкала плавно вернётся к экстремумам
+        chart.invalidate();
+      });
+      autoBtnEl.after(el);
+      paneAutoEls.set(sc.d.id, el);
+    }
+    const bottom = `${chart.h - sc.bottom}px`;
+    if (el.style.bottom !== bottom) el.style.bottom = bottom;
+    // ниже кнопки места мало — прячем, пока секцию не растянут
+    const on = sc.manualScale && sc.hh >= 80;
+    if (on !== el.classList.contains('is-shown')) el.classList.toggle('is-shown', on);
+  }
 };
 autoBtnEl.addEventListener('pointerdown', (e) => e.stopPropagation());
 autoBtnEl.querySelector('button').addEventListener('click', () => { tick(); chart.autoScale(); });
@@ -904,7 +961,7 @@ chartEl.addEventListener('pointerdown', (ev) => {
   // первый палец нового касания: всё, что осталось в pointers, — касания,
   // чьё отпускание до графика не дошло (iOS отдаёт его меню, открывшемуся
   // под пальцем). Иначе следующий тап считался бы вторым пальцем — щипком
-  if (ev.isPrimary) { pointers.clear(); pinch = null; scaleDrag = null; tradeTouch = false; vscroll = false; }
+  if (ev.isPrimary) { pointers.clear(); pinch = null; scaleDrag = null; tradeTouch = false; vscroll = false; dividerDrag = null; }
   const p = localPoint(ev);
   pointers.set(ev.pointerId, p);
   startClientY = ev.clientY;
@@ -922,6 +979,7 @@ chartEl.addEventListener('pointerdown', (ev) => {
     cancelLongPress();
     stopAnim();
     panning = false;
+    if (dividerDrag) { dividerDrag = null; chart.pressedDivider = null; }
     const [a, b] = [...pointers.values()];
     const midX = (a.x + b.x) / 2;
     pinch = {
@@ -942,16 +1000,41 @@ chartEl.addEventListener('pointerdown', (ev) => {
   startTime = performance.now();
   lastMoveTime = startTime;
 
-  // шкала цен справа: тянут вверх-вниз — масштаб по высоте (колокольчик
-  // алерта заходит на шкалу — его не перехватываем)
-  if (p.x > chart.plotW && p.y < chart.priceH && state.mode !== MODE.AIM_IDLE && !chart.alertBellAt(p.x, p.y)) {
-    scaleDrag = { lo: chart.lo, hi: chart.hi, moved: false };
+  panPane = chart.paneAt(p.y);
+  const aiming = state.mode === MODE.AIM_IDLE || state.mode === MODE.AIM_DRAG;
+
+  // разделитель секции отдельной панели: зона 13 (6 + линия + 6) — тянут
+  // сразу, без удержания; полосы над и под линией подсвечиваются
+  const div = aiming ? null : chart.dividerAt(p.y);
+  if (div != null) {
+    cancelLongPress();
+    dividerDrag = chart.dividerSnapshot(div);
+    chart.pressedDivider = div;
+    tick();
+    chart.invalidate();
     return;
   }
 
+  // шкала цен справа: тянут вверх-вниз — масштаб по высоте (колокольчик
+  // алерта заходит на шкалу — его не перехватываем); у секции — её шкала
+  if (p.x > chart.plotW && !aiming) {
+    if (panPane) {
+      scaleDrag = { pane: panPane, lo: panPane.lo, hi: panPane.hi, moved: false };
+      return;
+    }
+    if (p.y < chart.priceH && !chart.alertBellAt(p.x, p.y)) {
+      scaleDrag = { lo: chart.lo, hi: chart.hi, moved: false };
+      return;
+    }
+  }
+
   // долгое нажатие на легенду — меню «Скрыть все / Удалить все» вместо
-  // перекрестия; при выделенном индикаторе тоже
-  if ((state.mode === MODE.DEFAULT || state.mode === MODE.INDICATOR) && chart.legendAt(p.x, p.y)) {
+  // перекрестия; при выделенном индикаторе тоже. У отдельной панели — на
+  // её легенде или на тегах скрытых внизу графика: окно затемнения вокруг
+  // своей группы (легенда секции — одна, теги скрытых — все вместе)
+  const legendOn = state.mode === MODE.DEFAULT || state.mode === MODE.INDICATOR;
+  const paneTag = legendOn && !chart.legendAt(p.x, p.y) && chart.paneLegendAt(p.x, p.y);
+  if (legendOn && (chart.legendAt(p.x, p.y) || paneTag)) {
     lp = setTimeout(() => {
       lp = 0;
       if (panning || pinch) return;
@@ -960,11 +1043,15 @@ chartEl.addEventListener('pointerdown', (ev) => {
       pointers.clear();
       tick();
       const r = canvas.getBoundingClientRect();
-      const hits = chart.legendHits;
+      const byId = new Map(chart.indicators.map((d) => [d.id, d]));
+      const hits = !paneTag ? chart.legendHits
+        : paneTag.hidden ? chart.paneLegendHits.filter((h) => byId.get(h.id)?.hidden)
+          : chart.paneLegendHits.filter((h) => h.id === paneTag.id);
       const left = Math.min(...hits.map((h) => h.x));
       const top = Math.min(...hits.map((h) => h.y));
       indUI.openLegendMenu(new DOMRect(r.left + left, r.top + top,
-        Math.max(...hits.map((h) => h.x + h.w)) - left, Math.max(...hits.map((h) => h.y + h.h)) - top));
+        Math.max(...hits.map((h) => h.x + h.w)) - left, Math.max(...hits.map((h) => h.y + h.h)) - top),
+      paneTag?.hidden ? 'top' : 'bottom');
     }, LONG_PRESS_MS);
     return;
   }
@@ -1015,13 +1102,20 @@ chartEl.addEventListener('pointermove', (ev) => {
 
   if (tradeTouch) { trade.move(p); return; }
   if (vscroll) { settings.vscrollMove(ev.clientY); return; }
+  if (dividerDrag && pointers.size === 1) {
+    chart.dragDivider(dividerDrag, p.y - startY);
+    return;
+  }
 
   if (scaleDrag && pointers.size === 1) {
     const dy = p.y - startY;
     if (!scaleDrag.moved && Math.abs(dy) < MOVE_SLOP) return;
     scaleDrag.moved = true;
     // вниз — сжать (диапазон шире), вверх — растянуть; ×e на 160 px
-    chart.scaleBy(Math.exp(dy / SCALE_DRAG_PX), scaleDrag);
+    if (scaleDrag.pane) {
+      scaleDrag.pane.scaleBy(Math.exp(dy / SCALE_DRAG_PX), scaleDrag);
+      chart.invalidate();
+    } else chart.scaleBy(Math.exp(dy / SCALE_DRAG_PX), scaleDrag);
     return;
   }
 
@@ -1106,6 +1200,12 @@ function endPointer(ev) {
 
   if (tradeTouch) { tradeTouch = false; trade.up(); return; }
   if (vscroll) { vscroll = false; panning = false; cancelLongPress(); settings.vscrollEnd(); return; }
+  if (dividerDrag) {
+    dividerDrag = null;
+    chart.pressedDivider = null;
+    chart.invalidate();
+    return;
+  }
 
   // потянули шкалу — это не тап; просто коснулись её — обычный тап ниже
   if (scaleDrag) {
@@ -1334,6 +1434,7 @@ function deleteSelected() {
   }
   // черновик нового алерта не создавался — и возвращать нечего
   if (wasDraft) return;
+  // как «Индикатор добавлен»: касание тулбара (настройки, сосед) его убирает
   indUI.snackbar(alerts ? 'Алерт удалён' : 'Индикатор удалён', {
     label: 'Вернуть',
     run: () => {
@@ -1343,7 +1444,7 @@ function deleteSelected() {
       else selectIndicator(obj.id);
       chart.invalidate();
     },
-  });
+  }, { dismissible: true });
 }
 advBodyEl.addEventListener('animationend', (e) => { if (e.animationName === 'adv-swap-in') advBodyEl.classList.remove('is-swap'); });
 
@@ -1370,13 +1471,16 @@ function clearTrade() {
    выделенный. Время — как у легенды (LONG_PRESS_MS); сдвиг пальца больше 8
    отменяет. */
 let delPress = null;
-let delMenuShown = false;   // меню открылось — click от этого касания не удаляет
+let delMenuShown = false;   // меню открылось — click от этого касания не срабатывает
 toolbarEl.addEventListener('pointerdown', (e) => {
   delMenuShown = false;
-  const btn = e.target.closest('button[data-act="delete"]');
+  const btn = e.target.closest('button[data-act="delete"], button[data-act="toggle"]');
   const alerts = state.mode === MODE.ALERT;
   const trading = state.mode === MODE.TRADE;
-  if (!btn || (!alerts && !trading && state.mode !== MODE.INDICATOR) || (e.button != null && e.button !== 0)) return;
+  // глаз у выделенного индикатора — «Скрыть все» / «Показать все»
+  const hide = btn?.dataset.act === 'toggle';
+  if (!btn || (hide ? state.mode !== MODE.INDICATOR : !alerts && !trading && state.mode !== MODE.INDICATOR)
+    || (e.button != null && e.button !== 0)) return;
   delPress = {
     x: e.clientX, y: e.clientY,
     timer: setTimeout(() => {
@@ -1384,8 +1488,10 @@ toolbarEl.addEventListener('pointerdown', (e) => {
       delMenuShown = true;
       tick();
       // в шторке настроек под корзиной круг футера — меню вырастает из него
-      const plate = toolbarEl.classList.contains('is-expanded') ? 'var(--bg-base-default)' : 'transparent';
-      indUI.openDeleteMenu(btn, alerts ? clearAlerts : trading ? clearTrade : null, plate);
+      // (глаз в футере не живёт — у него плашки нет)
+      const plate = !hide && toolbarEl.classList.contains('is-expanded') ? 'var(--bg-base-default)' : 'transparent';
+      if (hide) indUI.openHideMenu(btn, plate);
+      else indUI.openDeleteMenu(btn, alerts ? clearAlerts : trading ? clearTrade : null, plate);
     }, LONG_PRESS_MS),
   };
 });
@@ -1447,7 +1553,7 @@ toolbarEl.addEventListener('click', (e) => {
     // клавиатура (click без касания, detail 0)
     case 'minus': if (e.detail === 0) stepAlert(-1); break;
     case 'plus': if (e.detail === 0) stepAlert(1); break;
-    case 'toggle': toggleSelected(); break;
+    case 'toggle': if (!delMenuShown) toggleSelected(); break;
     case 'signals': toggleSignals(); break;
     case 'delete':
       if (state.mode === MODE.TRADE) deleteTrade();
@@ -1461,7 +1567,11 @@ toolbarEl.addEventListener('click', (e) => {
         const d = selectedIndicator();
         // без линий (фракталы, паттерны, профиль объёма) — те же стили, что
         // в основной шторке: значки и заливки, без типа линии
-        const target = d && (SETTINGS[d.cat]?.noLines ? marksTarget(d) : styleTarget(d, null, 'Линия'));
+        // с нулевой линией (отдельная панель) — только основная: уровень
+        // остаётся своего цвета
+        const lvl = d && lineStyles(d).some((_, k) => isLevelLine(d, k));
+        const target = d && (SETTINGS[d.cat]?.noLines ? marksTarget(d)
+          : lvl ? styleTarget(d, [0], SETTINGS[d.cat]?.lineLabels?.[0] ?? 'Линия') : styleTarget(d, null, 'Линия'));
         if (d) styleSheet.isOpen() ? styleSheet.close() : styleSheet.open(target);
       } else (paletteOpen() ? closePalette() : openPalette());
       break;
@@ -1581,16 +1691,18 @@ function syncTradeBar(o) {
   for (const b of toolbarEl.querySelectorAll('.tbb [data-act="minus"], .tbb [data-act="plus"]')) {
     b.disabled = draft && o.type === 'market';
   }
+  // цвет кнопки — сторона: у заявки — её, у TP зелёный, у SL красный
+  const green = o.kind === 'tp' || (o.kind !== 'sl' && buy);
   const ok = toolbarEl.querySelector('.tbb [data-act="trade-ok"]');
   ok.innerHTML = ICONS[draft ? (buy ? 'arrow-up' : 'arrow-down') : 'check'];
-  ok.classList.toggle('is-buy', draft && buy);
-  ok.classList.toggle('is-sell', draft && !buy);
+  ok.classList.toggle('is-buy', green);
+  ok.classList.toggle('is-sell', !green);
   ok.disabled = !ready;
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
   wide.textContent = draft ? `Заявка на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
-  wide.classList.toggle('is-buy', draft && buy);
-  wide.classList.toggle('is-sell', draft && !buy);
+  wide.classList.toggle('is-buy', green);
+  wide.classList.toggle('is-sell', !green);
   wide.disabled = !ready;
 }
 
@@ -1851,6 +1963,26 @@ function fillTarget(d, k, title) {
     chart.invalidate();
     syncToolbar({ animate: false });
   };
+  // пара (столбцы MACD Histogram): наверху одна ячейка — рост / падение по
+  // умолчанию; цвет из сетки красит оба знака
+  const pair = st().color2 != null;
+  if (pair) {
+    const def = defaultFillStyle(d, k);
+    return {
+      title,
+      fill: true,
+      sets: [[def.color, def.color2]],
+      spread: (set) => set,
+      read: () => ({
+        color: st().color.toUpperCase() === st().color2.toUpperCase() ? st().color : null,
+        colors: [st().color, st().color2],
+        opacity: st().opacity,
+      }),
+      setColor(c) { st().color = c; st().color2 = c; changed(); },
+      setSet([a, b]) { st().color = a; st().color2 = b; changed(); },
+      setOpacity(v) { st().opacity = v; changed(); },
+    };
+  }
   return {
     title,
     fill: true,
@@ -1909,10 +2041,14 @@ function styleTarget(d, line, title) {
     chart.invalidate();
     syncToolbar({ animate: false });
   };
+  // уровень (нулевая линия, границы, середина): наверху — ячейка с его
+  // цветом по умолчанию, серого border/base/strong в сетке палитры нет
+  // (5987:120585); «Границы» — обе линии одной строкой
+  const lvl = !all && idx.length > 0 && idx.every((k) => isLevelLine(d, k));
   return {
     title,
     noType: !!SETTINGS[d.cat]?.noType,   // точки SAR: типа линии нет
-    sets: all && lines().length > 1,
+    sets: lvl ? [[defaultLineStyle(d, idx[0]).color]] : all && lines().length > 1,
     read() {
       const sts = lines();
       const st = all ? sts[0] : sts[idx[0]];
@@ -1934,8 +2070,9 @@ function styleTarget(d, line, title) {
     },
     // набор раздаётся по ролям линий (у каналов границы одним цветом) и
     // становится пресетом индикатора — его умолчанием, как цвет у одноцветных
-    spread: (set) => spreadForIndicator(d, set, lines().length),
+    spread: (set) => (lvl ? set : spreadForIndicator(d, set, lines().length)),
     setSet(set) {
+      if (lvl) { each((st) => { st.color = set[0]; }); changed(); return; }
       const cs = spreadForIndicator(d, set, lines().length);
       applyLineColors(d, cs);   // прозрачность — по правилу, ручная остаётся
       d.color = cs[0];

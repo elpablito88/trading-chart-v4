@@ -15,16 +15,18 @@ import {
 } from './series.js';
 import { DS_ICONS } from './icons-ds.js';
 import { OVERLAYS, SETTINGS, computeOverlay, maSignals } from './indicators.js';
+import './pane-indicators.js';   // дописывает OVERLAYS и SETTINGS индикаторами отдельной панели
 import { CATALOG } from './catalog.js';
 import { DS } from './tokens.js';
 import { SETS, spreadSet } from './style-sheet.js';
+import { SubChart, SUB } from './sub-chart.js';
 
 const CATALOG_BY_ID = new Map(CATALOG.map((x) => [x.id, x]));
 
 /* ── Токены (Finam · Dark) ────────────────────────────────── */
 // Роли DS — из src/tokens.js (scripts/sync-tokens.mjs); строками остались
 // только цвета, которых в DS нет.
-const C = {
+export const C = {
   bgTertiary: DS['bg-base-tertiary'],
   bgInverse: DS['bg-inverse-default'],
   textInverse: DS['text-inverse-default'],
@@ -52,6 +54,11 @@ const C = {
   ohlcBg: DS['bg-base-secondary'],         // колонка OHLC
   positiveSecondary: DS['bg-positive-secondary'],  // рамка бейджа P&L
   negativeSecondary: '#3A2025',            // то же для убытка (в макете нет — fall 16 % на фоне)
+  // SubChart (src/sub-chart.js)
+  paneBorder: DS['bg-base-default'],       // border/base/tertiary — в DS нет, тот же #27272F
+  dividerPress: '#4F4F591F',               // opacity/base/12 — подсветка разделителя под пальцем, в DS нет
+  dividerPressLine: DS['border-base-select'],  // border/base/select — сама линия разделителя под пальцем
+  zeroLine: DS['border-base-strong'],      // нулевая линия осцилляторов (5942:112190)
 };
 
 
@@ -78,9 +85,15 @@ export function makeIndicator({ id, cat, params, color, palette = null }) {
   // копия: настройки правят params на месте, умолчания трогать нельзя
   const ps = [...(params ?? def.params)];
   // у ненастраиваемого параметра (фракталы, уровни) числа в имени нет
-  const period = Number.isInteger(ps[0]) && SETTINGS[cat]?.fields?.[0] !== null ? ps[0] : null;
+  // первое поле — сдвиг (Day MA) — не период: в имени его нет
+  const f0 = SETTINGS[cat]?.fields?.[0];
+  // у индикатора отдельной панели периодов несколько (MACD 12, 26, 9) —
+  // первый в имени ничего не говорит: «MACD Histo», числа — в карусели
+  const pane = !!def?.pane;
+  const period = !pane && Number.isInteger(ps[0]) && f0 !== null && !f0?.shift ? ps[0] : null;
+  const name = SETTINGS[cat]?.name;
   return {
-    id, cat, params: ps, kind: item?.short ?? cat, tag: item?.tag ?? cat, period,
+    id, cat, params: ps, kind: name ?? item?.short ?? cat, tag: name ?? item?.tag ?? cat, period, pane,
     // opacity — общая прозрачность из палитры тулбара; у каждой линии ещё
     // своя (styles), см. lineStyles
     color, opacity: 1, hidden: false, values: null, res: null,
@@ -107,6 +120,7 @@ export function lineColors(d, n, set = d.palette) {
     if (r === 'grow') return C.grow;
     if (r === 'fall') return C.fall;
     if (r === 'indicator') return d.color;
+    if (r === 'zero') return C.zeroLine;
     return set?.[r] ?? d.color;
   });
 }
@@ -129,6 +143,8 @@ export function spreadForIndicator(d, set, n) {
 export function initialColors(cat, nextColor, indicators = []) {
   const set = SETTINGS[cat];
   const r0 = set?.colors?.[0];
+  // свой цвет из макета (сигнальная линия MACD Histogram — фиолетовая)
+  if (set?.color) return { palette: null, color: set.color };
   // есть линия цвета индикатора (Base Line у Laguerre) — он свой, свободный
   if (set?.colors?.includes('indicator')) return { palette: null, color: nextColor() };
   if (set?.colors?.some((r) => typeof r === 'number')) {
@@ -175,7 +191,7 @@ const READABLE = 4.5;
 const readableCache = new Map();
 const toLin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const toSrgb = (c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
-function readableOn(hex, bg) {
+export function readableOn(hex, bg) {
   const key = `${hex}|${bg}`;
   let out = readableCache.get(key);
   if (out) return out;
@@ -248,7 +264,14 @@ export function lineStyles(d) {
 /** Стиль линии k по умолчанию — к нему возвращает «Сбросить». */
 export function defaultLineStyle(d, k) {
   const colors = lineColors(d, lineCount(d));
-  return { color: colors[k], opacity: autoOpacity(d, k, colors), width: 1, type: 'solid' };
+  // тип по умолчанию — свой у линии (нулевая у осцилляторов — пунктир)
+  return { color: colors[k], opacity: autoOpacity(d, k, colors), width: 1, type: SETTINGS[d.cat]?.lineTypes?.[k] ?? 'solid' };
+}
+
+/** Линия k — уровень с собственным цветом (нулевая): общий цвет индикатора её не красит. */
+export function isLevelLine(d, k) {
+  const roles = SETTINGS[d.cat]?.colors;
+  return !!roles && colorRole(roles, k) === 'zero';
 }
 
 /**
@@ -295,8 +318,13 @@ export function fillStyles(d) {
 }
 export function defaultFillStyle(d, k) {
   const f = SETTINGS[d.cat]?.fills?.[k];
-  const color = f?.color === 'indicator' ? d.color : k ? C.fall : C.grow;
+  // color: 'indicator' — цвет индикатора, 'grow' / 'fall' — токены роста и
+  // падения; без роли — первая заливка рост, остальные падение
+  const role = f?.color ?? (k ? 'fall' : 'grow');
+  const color = role === 'indicator' ? d.color : role === 'fall' ? C.fall : C.grow;
   const st = { color, opacity: f?.opacity ?? FILL_ALPHA };
+  // пара (столбцы MACD Histogram): рост и падение одной строкой «Заливка»
+  if (f?.pair) { st.color = C.grow; st.color2 = C.fall; }
   if (f?.width != null) st.width = f.width;   // значок: размер 1–5
   return st;
 }
@@ -307,13 +335,13 @@ const FILL_ALPHA = 0.12;
 // других мобильных графиках. Было 1.4 — со старого макета: «1 pt» в
 // настройках рисовался на 40 % толще, рядом с другими приложениями
 // заметно жирнее.
-const IND_LINE_W = 1;
+export const IND_LINE_W = 1;
 /* Тип линии (Figma line.dash.long / line.dash.short): штрих и зазор при
    толщине 1, растут вместе с ней. Точки (dash-short) — зазор вдвое больше
    штриха, как в иконке Line.Button / Line «Dots» (5105:45992: 3 через 6);
    при 3 / 3 линия читалась как частый пунктир */
-const DASHES = { solid: [], 'dash-long': [8, 4], 'dash-short': [2, 4] };
-const IND_HIT = 8;          // допуск попадания по линии, px
+export const DASHES = { solid: [], 'dash-long': [8, 4], 'dash-short': [2, 4] };
+export const IND_HIT = 8;          // допуск попадания по линии, px
 const LEGEND_GAP = 6;       // между значениями линий канала в бейдже легенды
 
 /* Line.Alert: цвет зависит от стороны относительно последней цены,
@@ -409,7 +437,7 @@ function iconPath(name) {
   for (const d of svg.matchAll(/ d="([^"]+)"/g)) p.addPath(new Path2D(d[1]));
   return p;
 }
-const EYE_SLASH = iconPath('eye-slash');
+export const EYE_SLASH = iconPath('eye-slash');
 
 /* Сигналы индикатора (Kit.Chart, Indicators: Signal MA → Indicator.Signal,
    4:36354): значок 20 × 20, контуры выгружены из Figma как есть. Медвежий —
@@ -516,6 +544,11 @@ export class Chart {
     this.trade = null;
     // настройки графика (src/chart-settings.js)
     this.opts = { priceLine: true, volume: true, grid: true, log: false };
+    // индикаторы отдельной панели: id → SubChart (src/sub-chart.js) — своя
+    // высота и шкала у каждого; порядок секций — порядок в this.indicators
+    this.subs = new Map();
+    this.paneLegendHits = [];
+    this.pressedDivider = null;   // разделитель под пальцем — секция под ним
     this.variant = 'a';      // вариант прототипа: легенда и OHLC рисуются по-разному
     this.selectedIndicatorId = null;
     this.legendHits = [];    // зоны тапа по бейджам легенды
@@ -563,14 +596,106 @@ export class Chart {
     ind.values = ind.res?.main ?? null;
     lineStyles(ind);
     // сигналы есть не у всех (каталог: signals); у рисуемых поверх цены
-    // это скользящие и трейлинги — у них одна логика
-    ind.signalList = ind.res && CATALOG_BY_ID.get(ind.cat)?.signals ? maSignals(this.series, ind.res.main) : null;
+    // это скользящие и трейлинги — у них одна логика; у отдельной панели
+    // свои (MACD — пересечение сигнальной линии), их считает расчёт
+    ind.signalList = ind.res?.signals
+      ?? (ind.res && !ind.pane && CATALOG_BY_ID.get(ind.cat)?.signals ? maSignals(this.series, ind.res.main) : null);
   }
 
-  /** Индикаторы, которые сейчас рисуются. */
+  /** Индикаторы поверх цены, которые сейчас рисуются. */
   get visibleIndicators() {
-    return this.indicators.filter((d) => !d.hidden && d.values);
+    return this.indicators.filter((d) => !d.hidden && d.values && !d.pane);
   }
+
+  /**
+   * Секции отдельной панели сверху вниз, разложенные по высоте: под
+   * графиком цены, над таймлайном. Скрытый индикатор секцию убирает
+   * целиком (макет «Hidden», 5992:67978) — от него остаётся тег внизу
+   * графика цены (drawHiddenPaneTags), а SubChart с высотой и ручной
+   * шкалой ждёт в this.subs, пока индикатор не покажут снова. Места мало —
+   * секции ужимаются поровну, но не ниже SUB.min, а график — не ниже
+   * SUB.mainMin; заданная высота (h) при этом не теряется.
+   */
+  get panes() {
+    const list = [];
+    let all = 0;
+    for (const d of this.indicators) {
+      if (!d.pane) continue;
+      all++;
+      let sc = this.subs.get(d.id);
+      if (!sc) this.subs.set(d.id, sc = new SubChart(d));
+      sc.d = d;
+      if (!d.hidden) list.push(sc);
+    }
+    if (this.subs.size !== all) {
+      for (const id of this.subs.keys()) {
+        if (!this.indicators.some((d) => d.pane && d.id === id)) this.subs.delete(id);
+      }
+    }
+    const room = Math.max(0, this.h - M.timelineH - SUB.mainMin);
+    const want = list.reduce((sum, sc) => sum + sc.h, 0);
+    const k = want > room && want > 0 ? room / want : 1;
+    let y = this.h - M.timelineH;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const sc = list[i];
+      sc.hh = Math.round(k < 1 ? Math.max(SUB.min, sc.h * k) : sc.h);
+      y -= sc.hh;
+      sc.top = y;
+    }
+    return list;
+  }
+
+  /** Секция под точкой y (или null — график цены, таймлайн). */
+  paneAt(y) {
+    return this.panes.find((sc) => sc.contains(y)) ?? null;
+  }
+
+  /** Секция, в которой сейчас горизонталь перекрестия. */
+  get aimPane() {
+    return this.aim ? this.paneAt(this.aim.y) : null;
+  }
+
+  /** Низ области графиков: над таймлайном — там кончается вертикаль перекрестия. */
+  get panesBottom() { return this.h - M.timelineH; }
+
+  /* ── Разделители секций ── */
+
+  /** Номер секции, чей верхний разделитель под y (зона 13: 6 + 1 + 6), или null. */
+  dividerAt(y) {
+    const list = this.panes;
+    for (let k = 0; k < list.length; k++) {
+      if (Math.abs(y - (list[k].top + 0.5)) <= SUB.hit) return k;
+    }
+    return null;
+  }
+
+  /** Снимок высот на касании разделителя k — от него считается сдвиг. */
+  dividerSnapshot(k) {
+    const list = this.panes;
+    return { k, hs: list.map((sc) => sc.hh), priceH: this.priceH };
+  }
+
+  /**
+   * Разделитель тянут на dy: секция под ним растёт или убывает, а соседу
+   * сверху (графику цены или секции выше) отходит разница. Края — SUB.min
+   * у секции и SUB.mainMin у графика.
+   */
+  dragDivider(snap, dy) {
+    const list = this.panes;
+    const sc = list[snap.k];
+    if (!sc) return;
+    const h0 = snap.hs[snap.k];
+    const above = snap.k === 0 ? snap.priceH : snap.hs[snap.k - 1];
+    const aboveMin = snap.k === 0 ? SUB.mainMin : SUB.min;
+    const d = Math.max(SUB.min - h0, Math.min(above - aboveMin, -dy));
+    list.forEach((x, i) => { x.h = snap.hs[i]; });
+    sc.h = h0 + d;
+    if (snap.k > 0) list[snap.k - 1].h = above - d;
+    this.invalidate();
+  }
+
+  get badgeW() { return ALERT_BADGE_W; }
+  get badgeH() { return ALERT_H; }
 
   /* ── Геометрия ───────────────────────────────────────────── */
 
@@ -589,7 +714,8 @@ export class Chart {
   }
 
   get plotW() { return this.w - M.priceBarW; }
-  get priceH() { return this.h - M.timelineH; }
+  // область цен — над секциями отдельной панели (SubChart) и таймлайном
+  get priceH() { return this.h - M.timelineH - this.panes.reduce((sum, sc) => sum + sc.hh, 0); }
   // fine — точный режим слайдера (src/app.js, onScrub): отступы M.padFine
   // верхний отступ шкалы — ниже легенды индикаторов: бейджи у верхнего края
   // (TP, алерты) не ложатся на неё (Figma Proto 5: первая цена под легендой)
@@ -709,7 +835,8 @@ export class Chart {
       const last = Math.max(n - 1, Math.floor(this.indexAt(this.plotW)));
       const idx = Math.max(0, Math.min(last, Math.round(this.indexAt(x))));
       this.aimIndex = idx;
-      this.aim = { x: this.xOf(idx), y: Math.max(2, Math.min(this.priceH - 2, y)) };
+      // горизонталь ходит и по секциям отдельной панели — до таймлайна
+      this.aim = { x: this.xOf(idx), y: Math.max(2, Math.min(this.panesBottom - 2, y)) };
     }
     this.invalidate();
   }
@@ -726,7 +853,8 @@ export class Chart {
     const dt = this._lastFrame ? Math.min(64, now - this._lastFrame) : 16;
     this._lastFrame = now;
 
-    const animating = this.updateScale(dt);
+    let animating = this.updateScale(dt);
+    if (this.series && this.w) for (const sc of this.panes) animating = sc.updateScale(this, dt) || animating;
     this.draw();
     this._dirty = false;
     this.onDraw?.();   // DOM поверх графика, зависящий от сдвига (кнопка возврата)
@@ -978,11 +1106,16 @@ export class Chart {
     this.drawSignals();
     this.drawPriceExtremes();
     if (!this.trade) this.drawPositionLine();
-    if (this.aim) this.drawAimLines();
+    if (this.aim && !this.aimPane) this.drawAimLines();
     ctx.restore();
 
     this.drawPriceBar(ticks);
+    this.paneLegendHits = [];
+    for (const sc of this.panes) sc.draw(this);
+    this.drawHiddenPaneTags();
     this.drawTimeline();
+    // вертикаль перекрестия — одна на график и все секции
+    if (this.aim) this._aimVertical();
     if (this.opts.priceLine) this.drawLastPriceTag();
     if (this.trade) this.trade.drawOver();
     else this.drawPositionPnl();
@@ -992,6 +1125,7 @@ export class Chart {
     // это то, на что сейчас смотрят
     if (this.aim) this.drawAimLabels();
     if (this.aim) this.drawCross();
+    if (this.pressedDivider != null) this.panes[this.pressedDivider]?.drawPressed(this);
     // в режиме перекрестия легенду индикаторов заменяет колонка OHLC
     // А: в режиме перекрестия легенду заменяет колонка OHLC на канве.
     // Б: OHLC — полоса над графиком (HTML), легенда остаётся.
@@ -1026,7 +1160,13 @@ export class Chart {
       ctx.lineTo(this.plotW, y);
     }
     ctx.stroke();
+    this._vGrid(0, this.priceH);
+    ctx.restore();
+  }
 
+  /** Вертикали сетки по подписям времени — от y0 до y1 (график и секции). */
+  _vGrid(y0, y1) {
+    const ctx = this.ctx;
     const { from, to } = this.timeRange();
     const step = labelStepFor(this.pitch);
     const minor = [];
@@ -1035,15 +1175,16 @@ export class Chart {
       if (i % step !== 0) continue;
       (isMajorBoundary(this.series, i) ? major : minor).push(this._snap(this.xOf(i), M.hair));
     }
+    ctx.lineWidth = M.hair;
+    ctx.setLineDash([]);
     ctx.strokeStyle = C.gridLo;
     ctx.beginPath();
-    for (const x of minor) { ctx.moveTo(x, 0); ctx.lineTo(x, this.priceH); }
+    for (const x of minor) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
     ctx.stroke();
     ctx.strokeStyle = C.gridHi;
     ctx.beginPath();
-    for (const x of major) { ctx.moveTo(x, 0); ctx.lineTo(x, this.priceH); }
+    for (const x of major) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
     ctx.stroke();
-    ctx.restore();
   }
 
   drawVolume() {
@@ -1172,7 +1313,7 @@ export class Chart {
 
   drawTimeline() {
     const ctx = this.ctx;
-    const y0 = this.priceH;
+    const y0 = this.panesBottom;   // под секциями отдельной панели
     ctx.fillStyle = C.bgTertiary;
     ctx.fillRect(0, y0, this.w, M.timelineH);
 
@@ -1256,15 +1397,36 @@ export class Chart {
     mark(iL, s.l[iL], true);
   }
 
+  /** Горизонталь перекрестия на графике цены (в секции её рисует SubChart). */
   drawAimLines() {
-    const { x, y } = this.aim;
+    const { y } = this.aim;
     this._dashed(4, y, this.plotW, y, C.aimLine, [3, 3]);
-    this._dashed(x, 0, x, this.priceH, C.aimLine, [3, 3]);
+  }
+
+  /** Вертикаль перекрестия: через график и все секции, до таймлайна. */
+  _aimVertical() {
+    const { x } = this.aim;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.plotW, this.panesBottom);
+    ctx.clip();
+    this._dashed(x, 0, x, this.panesBottom, C.aimLine, [3, 3]);
+    ctx.restore();
   }
 
   drawAimLabels() {
     const ctx = this.ctx;
     const { x, y } = this.aim;
+    const pane = this.aimPane;
+    if (pane) pane.drawAimLabel(this);
+    else this._aimPriceLabel(y);
+    this._aimTimeLabel(x);
+  }
+
+  /** Цена под горизонталью и проценты до последней — только на графике цены. */
+  _aimPriceLabel(y) {
+    const ctx = this.ctx;
     const price = this.priceAt(y);
     const last = this.lastPrice();
     const pct = ((price - last) / last) * 100;
@@ -1289,7 +1451,10 @@ export class Chart {
     this._font(400, 10, 0);
     ctx.fillStyle = pct >= 0 ? C.textPositive : C.textNegative;
     this._tnum(pctText, bx - 8, this._mid(y, 10), 'right');
+  }
 
+  _aimTimeLabel(x) {
+    const ctx = this.ctx;
     /* — метка времени над таймлайном — */
     // время — под вертикальной линией, и в пустой зоне тоже
     const t = timeAt(this.series, this.aimIndex);
@@ -1333,16 +1498,22 @@ export class Chart {
     const set = SETTINGS[d.cat];
     const n = set?.titleN ?? d.params.length;
     // только настраиваемые: без полей (фракталы) — одно имя
-    const ps = d.params.slice(0, n).filter((_, i) => !set || set.fields[i] !== null);
+    // titleParams — свой набор (EVWMA: константа вместо периода и множителя)
+    // у отдельной панели — только числа: «RSI (14,30,70)», без «Close» и «SMMA»
+    const ps = set?.titleParams ? set.titleParams(d.params)
+      : d.params.slice(0, n).filter((p, i) => (!set || set.fields[i] !== null) && (!d.pane || typeof p === 'number'));
     const tag = d.cat === 'SMA' ? 'MA' : d.tag;
-    return ps.length ? `${tag}(${ps.join(',')})` : tag;
+    // у отдельной панели имя из двух слов — через пробел: «MACD Histo (12,26,9)»
+    return ps.length ? `${tag}${d.pane ? ' ' : ''}(${ps.join(',')})` : tag;
   }
 
   /** Цвет подписи индикатора: общий цвет линий, а у разноцветных — null
       (подпись остаётся цвета текста, Figma «3 colors»). */
   indicatorTextColor(d) {
     // без линий (фракталы, профиль объёма) — по цветам значков и заливок
-    const list = SETTINGS[d.cat]?.noLines ? fillStyles(d) : d.styles ?? [{ color: d.color }];
+    // уровни со своим цветом (нулевая линия) подпись не делают разноцветной
+    const list = SETTINGS[d.cat]?.noLines ? fillStyles(d)
+      : (d.styles ?? [{ color: d.color }]).filter((_, k) => !isLevelLine(d, k));
     const set = new Set(list.map((x) => x.color.toUpperCase()));
     return set.size > 1 ? null : d.color;
   }
@@ -1350,7 +1521,7 @@ export class Chart {
   /** Цвет из палитры тулбара — всем линиям сразу. */
   setIndicatorColor(d, color) {
     d.color = color;
-    applyLineColors(d, lineStyles(d).map(() => color));
+    applyLineColors(d, lineStyles(d).map((st, k) => (isLevelLine(d, k) ? st.color : color)));
     if (SETTINGS[d.cat]?.noLines) for (const st of fillStyles(d)) st.color = color;
   }
 
@@ -1384,6 +1555,8 @@ export class Chart {
   /** Видимая линия индикатора под точкой (x, y) — ближайшая в пределах IND_HIT. */
   indicatorAt(x, y) {
     if (x > this.plotW) return null;
+    const pane = this.paneAt(y);
+    if (pane) return pane.hitAt(this, x, y) ? pane.d : null;
     const fi = this.indexAt(x);
     let best = null;
     let bestDist = IND_HIT;
@@ -1401,6 +1574,12 @@ export class Chart {
   /** Бейдж легенды под точкой (зоны собираются при отрисовке). */
   legendAt(x, y) {
     const hit = this.legendHits.find((r) => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 4 && y <= r.y + r.h + 4);
+    return hit ? this.indicators.find((d) => d.id === hit.id) : null;
+  }
+
+  /** Легенда секции отдельной панели под точкой. */
+  paneLegendAt(x, y) {
+    const hit = this.paneLegendHits.find((r) => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 4 && y <= r.y + r.h + 4);
     return hit ? this.indicators.find((d) => d.id === hit.id) : null;
   }
 
@@ -1802,7 +1981,8 @@ export class Chart {
       // коэффициенты на линиях коррекции (ZigZag Retrace) — цветом их стиля
       if (r.labels) this._indLabels(r.labels, from, to, styles[1] ?? styles[0], alpha);
       if (r.marks) {
-        // значки со своими стилями (фракталы): верхние — первый, нижние — второй
+        // значки со своими стилями: у фракталов верхние — первый, нижние —
+        // второй; у DMA номер стиля задаёт сам значок (fs)
         const fs = SETTINGS[d.cat]?.fills ? fillStyles(d) : null;
         this._indMarks(r.marks, from, to, fs, alpha);
       }
@@ -1939,7 +2119,7 @@ export class Chart {
       выше b, −1 — где ниже; sign 0 — вся. Вне своей стороны контур идёт по
       b, на пересечении — через точку пересечения, так что половины облака
       стыкуются без зазора. */
-  _indFill(a, b, from, to, sign = 0) {
+  _indFill(a, b, from, to, sign = 0, yFn = (p) => this.yOf(p)) {
     const ctx = this.ctx;
     const top = (k) => (sign && (a[k] - b[k]) * sign < 0 ? b[k] : a[k]);
     let i = from;
@@ -1955,12 +2135,12 @@ export class Chart {
           const d1 = a[k] - b[k];
           if (d0 * d1 < 0) {
             const f = d0 / (d0 - d1);
-            ctx.lineTo(this.xOf(k - 1 + f), this.yOf(b[k - 1] + (b[k] - b[k - 1]) * f));
+            ctx.lineTo(this.xOf(k - 1 + f), yFn(b[k - 1] + (b[k] - b[k - 1]) * f));
           }
         }
-        ctx.lineTo(this.xOf(k), this.yOf(top(k)));
+        ctx.lineTo(this.xOf(k), yFn(top(k)));
       }
-      for (let k = i - 1; k >= s0; k--) ctx.lineTo(this.xOf(k), this.yOf(b[k]));
+      for (let k = i - 1; k >= s0; k--) ctx.lineTo(this.xOf(k), yFn(b[k]));
       ctx.closePath();
       ctx.fill();
     }
@@ -1977,7 +2157,7 @@ export class Chart {
       if (m.i < from || m.i > to) continue;
       let sz = base;
       if (fs) {
-        const st = fs[m.up ? 0 : 1] ?? fs[0];
+        const st = fs[m.fs ?? (m.up ? 0 : 1)] ?? fs[0];
         ctx.fillStyle = st.color;
         ctx.globalAlpha = alpha * st.opacity;
         // толщина 1–5 — размер значка: от прежнего до вдвое больше
@@ -1991,9 +2171,10 @@ export class Chart {
         continue;
       }
       // остриём наружу, как принято (MetaTrader, TradingView, описание
-      // Финама): над вершиной — вверх, под впадиной — вниз
+      // Финама): над вершиной — вверх, под впадиной — вниз. inward —
+      // остриём к свече (сигналы DMA у Финама: продажа ▼ сверху, покупка ▲ снизу)
       ctx.beginPath();
-      if (m.up) { ctx.moveTo(x - sz, y + sz / 2); ctx.lineTo(x + sz, y + sz / 2); ctx.lineTo(x, y - sz / 2); }
+      if (m.up !== !!m.inward) { ctx.moveTo(x - sz, y + sz / 2); ctx.lineTo(x + sz, y + sz / 2); ctx.lineTo(x, y - sz / 2); }
       else { ctx.moveTo(x - sz, y - sz / 2); ctx.lineTo(x + sz, y - sz / 2); ctx.lineTo(x, y + sz / 2); }
       ctx.closePath();
       ctx.fill();
@@ -2046,8 +2227,9 @@ export class Chart {
   drawSignals() {
     const { from, to } = this.visibleRange();
     const all = [];
-    for (const d of this.visibleIndicators) {
-      if (!d.signals || !d.signalList) continue;
+    // и у индикаторов отдельной панели: их сигналы — на свечах графика
+    for (const d of this.indicators) {
+      if (d.hidden || !d.values || !d.signals || !d.signalList) continue;
       for (const sg of d.signalList) if (sg.i >= from && sg.i <= to) all.push({ ...sg, color: d.color });
     }
     if (!all.length) return;
@@ -2211,6 +2393,7 @@ export class Chart {
     const idx = this._legendIndex();
     const rows = [];
     for (const d of this.indicators) {
+      if (d.pane) continue;   // у отдельной панели легенда в своей секции
       let row = rows.find((r) => r.kind === d.kind);
       if (!row) rows.push(row = { kind: d.kind, items: [] });
       row.items.push(d);
@@ -2334,6 +2517,70 @@ export class Chart {
     }
     const bottom = rows.length ? y : 0;
     if (bottom !== this.legendBottom) { this.legendBottom = bottom; this.invalidate(); }
+  }
+
+
+  /**
+   * Теги скрытых индикаторов отдельной панели — внизу графика цены
+   * (макет «Hidden», 5992:67978 → Main Indicator 5992:69141): блок px 16
+   * py 4, группа py 2 с переносом через 4, тег Legend.OHLC.Mobile — фон
+   * bg/glass/tertiary радиусом 3, px 2, имя text/base/default 11 Medium и
+   * eye.slash 16 через 4. Не влезают в строку — следующая встаёт выше.
+   * Выделенный — как легенда секции: в Б фон bg/inverse, в А рамка 0.5.
+   */
+  drawHiddenPaneTags() {
+    const list = this.indicators.filter((d) => d.pane && d.hidden);
+    this.hiddenTagsH = 0;
+    if (!list.length) return;
+    const ctx = this.ctx;
+    const b = this.variant === 'b';
+    const rowH = 16;
+    this._font(500, 11, -0.055);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const items = list.map((d) => {
+      const name = this.indicatorName(d);
+      const nameW = this._tnumWidth(name);
+      return { d, name, nameW, w: 2 + nameW + 4 + 16 + 2 };
+    });
+    // раскладка снизу вверх: нижняя строка — у низа графика (−4 −2)
+    const rows = [[]];
+    let x = 16;
+    for (const it of items) {
+      if (x > 16 && x + it.w > this.plotW - 8) { rows.push([]); x = 16; }
+      it.x = x;
+      rows[rows.length - 1].push(it);
+      x += it.w + 4;
+    }
+    let y = this.priceH - 6 - rowH;
+    for (let r = rows.length - 1; r >= 0; r--) {
+      for (const { d, name, nameW, w, x: tx } of rows[r]) {
+        const selected = this.legendAllSelected || d.id === this.selectedIndicatorId;
+        const inv = selected && b;
+        ctx.fillStyle = inv ? C.legendSelBg : C.legendBg;
+        this._roundRect(tx, y, w, rowH, 3);
+        ctx.fill();
+        if (selected && !b) {
+          ctx.save();
+          ctx.strokeStyle = d.color;
+          ctx.lineWidth = M.hair;
+          this._roundRect(tx + M.hair / 2, y + M.hair / 2, w - M.hair, rowH - M.hair, 3);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = inv ? C.legendSelText : C.textBase;
+        this._tnum(name, tx + 2, this._baseline(y, rowH, 11), 'left');
+        ctx.save();
+        ctx.translate(tx + 2 + nameW + 4, y);
+        ctx.scale(16 / 24, 16 / 24);
+        ctx.fill(EYE_SLASH, 'evenodd');
+        ctx.restore();
+        this.paneLegendHits.push({ id: d.id, x: tx, y, w, h: rowH });
+      }
+      y -= rowH + 4;
+    }
+    // сколько занято над низом графика — водяной знак встаёт выше (src/app.js)
+    this.hiddenTagsH = this.priceH - (y + rowH + 4) + 2;
   }
 
   /**

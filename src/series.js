@@ -74,8 +74,8 @@ const quarterStart = (t) => {
 };
 
 /**
- * Таймфреймы в порядке шторки (Figma Proto 5, Chart / Timeframe; часы —
- * H1, H3, H4, H5, H8, H12). base — базовый ряд, bucket — склейка.
+ * Таймфреймы в порядке шторки (Figma Menu.TimeFrame.Mobile; часы — как на
+ * вебе: H1, H2, H3, H4, H6, H8, H12). base — базовый ряд, bucket — склейка.
  * M20 и M30 собираются из M10 (в нём два месяца), M12 и M15 — только из M1.
  */
 const M = 60;
@@ -93,9 +93,10 @@ export const TIMEFRAMES = {
   M20: { group: 'min', base: 'm10', stepSec: 20 * M, bucket: every(20 * M) },
   M30: { group: 'min', base: 'm10', stepSec: 30 * M, bucket: every(30 * M) },
   H1: { group: 'hour', base: 'h1', stepSec: H },
+  H2: { group: 'hour', base: 'h1', stepSec: 2 * H, bucket: every(2 * H) },
   H3: { group: 'hour', base: 'h1', stepSec: 3 * H, bucket: every(3 * H) },
   H4: { group: 'hour', base: 'h1', stepSec: 4 * H, bucket: every(4 * H) },
-  H5: { group: 'hour', base: 'h1', stepSec: 5 * H, bucket: every(5 * H) },
+  H6: { group: 'hour', base: 'h1', stepSec: 6 * H, bucket: every(6 * H) },
   H8: { group: 'hour', base: 'h1', stepSec: 8 * H, bucket: every(8 * H) },
   H12: { group: 'hour', base: 'h1', stepSec: 12 * H, bucket: every(12 * H) },
   D: { group: 'day', base: 'd1', stepSec: DAY },

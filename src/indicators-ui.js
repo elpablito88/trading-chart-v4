@@ -65,6 +65,11 @@ const TAB_SLIDE_MS = 380;
 const TAB_SWIPE_MS = 260;   // доводка ленты после смахивания вкладок
 const SLIDE_EASE = 'cubic-bezier(.3, 0, .2, 1)';
 const ROW_EASE = 'cubic-bezier(.4, 0, .2, 1)';
+// Удаление карточки шаблона в каталоге — как удаление в карусели тулбара
+// (src/carousel.js, T_DEL_OUT / T_DEL_IN): сначала карточка сжимается до
+// 0,8 и гаснет, потом соседи съезжают на её место — 400 в сумме
+const CARD_OUT_MS = 160;
+const CARD_IN_MS = 240;
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -108,9 +113,12 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
 
   /* ── Снекбар ── */
   /* Snackbar с кнопкой (Figma 218:29369, Right frame → Button Alternative):
-     action = { label, run } — кнопка справа, снекбар держится дольше. */
+     action = { label, run } — кнопка справа, снекбар держится дольше.
+     dismissible — с кнопкой, но уходит от касания тулбара, как без неё
+     («Алерт удалён» / «Индикатор удалён»: дальше уже работают с соседом),
+     и держится короче. */
   let snackTimer = 0;
-  function snackbar(text, action = null) {
+  function snackbar(text, action = null, { dismissible = false } = {}) {
     // над нижней панелью: тулбар выделения, если открыт, иначе период; при
     // открытой шторке «Добавить индикатор» — над её футером, при
     // расширенных настройках — так же внизу, над их Action bar (сама шторка
@@ -125,16 +133,19 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
     snackEl.innerHTML = `<span class="snackbar__msg">${esc(text)}</span>`
       + (action ? `<button class="snackbar__btn" type="button">${esc(action.label)}</button>` : '');
     snackEl.classList.toggle('has-action', !!action);
+    // держится до таймера (отмену не отнимаем) — только с кнопкой и не dismissible
+    snackEl.classList.toggle('is-sticky', !!action && !dismissible);
     const hide = () => snackEl.classList.remove('is-open');
     if (action) snackEl.querySelector('button').onclick = () => { clearTimeout(snackTimer); hide(); action.run(); };
     snackEl.classList.add('is-open');
     clearTimeout(snackTimer);
-    snackTimer = setTimeout(hide, action ? 4000 : 2400);
+    snackTimer = setTimeout(hide, action && !dismissible ? 4000 : action ? 3000 : 2400);
   }
   /* Убрать снекбар раньше таймера — работа ушла дальше (касание тулбара).
-     С кнопкой («Вернуть») — держится до таймера: отмену не отнимаем. */
+     С кнопкой («Вернуть») — держится до таймера: отмену не отнимаем;
+     кроме dismissible (удаление одного — следом уже правят соседа). */
   function dismissSnackbar() {
-    if (!snackEl.classList.contains('is-open') || snackEl.classList.contains('has-action')) return;
+    if (!snackEl.classList.contains('is-open') || snackEl.classList.contains('is-sticky')) return;
     clearTimeout(snackTimer);
     snackEl.classList.remove('is-open');
   }
@@ -157,8 +168,9 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   }
   function addFromCatalog(id) {
     const item = byId.get(id);
-    if (item.pane || !OVERLAYS[id]) {
-      snackbar('Индикаторы в отдельной панели появятся позже');
+    // индикаторы отдельной панели — по мере готовности (SubChart, src/sub-chart.js)
+    if (!OVERLAYS[id]) {
+      snackbar(item.pane ? 'Индикаторы в отдельной панели появятся позже' : 'Этот индикатор появится позже');
       return;
     }
     tick();
@@ -193,7 +205,7 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   const cell = (x, short = false) => `
     <div class="indcell" role="button" tabindex="0" data-add="${x.id}">
       <span class="indcell__label">
-        <span class="indcell__title"><b>${esc(short ? x.tag : x.title)}</b>${x.pane ? '<span class="indtag">Отд. панель</span>' : ''}</span>
+        <span class="indcell__title"><b>${esc(short ? x.tag : x.title)}</b>${x.pane ? '<span class="indtag">Sub Chart</span>' : ''}</span>
         <span class="indcell__desc">${esc(x.desc)}</span>
       </span>
       <button class="indcell__star" type="button" data-fav="${x.id}" aria-label="${favs.includes(x.id) ? 'Убрать из избранного' : 'В избранное'}">${star(x.id)}</button>
@@ -863,10 +875,48 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   const chartItems = () => chart.indicators.map((d) => ({ cat: d.cat, params: [...d.params], color: d.color, opacity: d.opacity ?? 1 }));
   const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-  function deleteTemplate(id) {
-    templates = templates.filter((x) => x.id !== id);
-    renderCatalog();
-    renderTplList();
+  /** Удалить шаблон. Карточка видна в каталоге — с анимацией (FLIP):
+   *  она гаснет, ленту перестраиваем, соседи едут со старых мест на новые. */
+  function deleteTemplate(id, { animate = true } = {}) {
+    const apply = () => {
+      templates = templates.filter((x) => x.id !== id);
+      renderCatalog();
+      renderTplList();
+    };
+    const rowEl = bodyEl.hidden ? null : bodyEl.querySelector('.indcards');
+    const cardEl = rowEl && [...rowEl.querySelectorAll('[data-tpl]')].find((c) => c.dataset.tpl === id);
+    if (!animate || !cardEl) { apply(); return; }
+    const left = rowEl.scrollLeft;
+    const before = new Map([...rowEl.querySelectorAll('[data-tpl]')].map((c) => [c.dataset.tpl, c.getBoundingClientRect()]));
+    cardEl.style.pointerEvents = 'none';
+    cardEl.style.transition = `transform ${CARD_OUT_MS}ms cubic-bezier(.4, 0, 1, 1), opacity ${CARD_OUT_MS}ms cubic-bezier(.4, 0, 1, 1)`;
+    cardEl.style.transform = 'scale(.8)';
+    cardEl.style.opacity = '0';
+    setTimeout(() => {
+      apply();
+      const row = bodyEl.querySelector('.indcards');
+      if (!row) return;
+      row.scrollLeft = left;
+      const moved = [];
+      for (const c of row.querySelectorAll('[data-tpl]')) {
+        const b = before.get(c.dataset.tpl);
+        if (!b) continue;
+        const a = c.getBoundingClientRect();
+        const dx = b.left - a.left;
+        const dy = b.top - a.top;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+        c.style.transition = 'none';
+        c.style.transform = `translate(${dx}px, ${dy}px)`;
+        moved.push(c);
+      }
+      row.getBoundingClientRect();
+      for (const c of moved) {
+        c.style.transition = `transform ${CARD_IN_MS}ms cubic-bezier(.33, 1, .68, 1)`;
+        c.style.transform = '';
+      }
+      // своё (сжатие под пальцем) — снова из CSS
+      setTimeout(() => { for (const c of moved) c.style.transition = ''; }, CARD_IN_MS);
+    }, CARD_OUT_MS);
   }
   function renderTplList() {
     tplListEl.innerHTML = templates.map((t) => `
@@ -968,7 +1018,8 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
     }
     if (act === 'delete') {
       tick();
-      deleteTemplate(t.id);
+      // строка в списке шаблонов схлопывается, как строка индикатора
+      removeRow(row, () => deleteTemplate(t.id, { animate: false }));
       snackbar(`Шаблон «${t.name}» удалён`);
       return;
     }
@@ -1062,9 +1113,12 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
      вызвали, остаётся ярким в окне затемнения.
      Легенда (долгое нажатие на бейдж): «Скрыть все» / «Показать все» и
      «Удалить все», меню под легендой в 8, все бейджи выделены.
+     Тег индикатора отдельной панели (легенда секции или тег скрытого внизу
+     графика) — то же меню, окно вокруг тега.
      Корзина в тулбаре выделения (долгое нажатие): «Удалить все», меню над
      кнопкой в 8 — для индикаторов или, в режиме алерта, для алертов
-     (удаляет app.js). Скрытие и удаление отменяются кнопкой в снекбаре. ── */
+     (удаляет app.js). Глаз там же — «Скрыть все» / «Показать все».
+     Скрытие и удаление отменяются кнопкой в снекбаре. ── */
   const MENU_ACTIONS = {
     hide: () => `${ICONS['eye-slash']}<span>Скрыть все</span>`,
     show: () => `${ICONS.eye}<span>Показать все</span>`,
@@ -1103,18 +1157,23 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   }
   // действия меню легенды — над всеми индикаторами, поэтому выделены все бейджи;
   // меню под легендой в 8 растёт из её левого нижнего угла
-  const openLegendMenu = (rect) => openMenu([allHidden() ? 'show' : 'hide', 'clear'],
-    { from: rect, direction: 'bottom', anchor: 'start' }, { hole: rect, pad: 4, selectAll: true });
+  // (теги скрытых внизу графика — меню над ними: direction 'top')
+  const openLegendMenu = (rect, direction = 'bottom') => openMenu([allHidden() ? 'show' : 'hide', 'clear'],
+    { from: rect, direction, anchor: 'start' }, { hole: rect, pad: 4, selectAll: true });
   /* «Удалить все» вырастает из корзины, как меню корзины в bottom bar: иконка
      гаснет, меню ложится поверх кнопки, низ — на 16 выше её низа; корзина
      справа (вариант А) — меню к правому краю. buttonBg — плашка под кнопкой,
      если есть (в шторке настроек — круг футера). */
-  const openDeleteMenu = (btn, clear = null, buttonBg = 'transparent') => {
+  const openButtonMenu = (btn, actions, clear = null, buttonBg = 'transparent') => {
     const r = btn.getBoundingClientRect();
     const sr = legendEl.getBoundingClientRect();
     const anchor = r.left + r.width / 2 - sr.left > sr.width / 2 ? 'end' : 'start';
-    openMenu(['clear'], { button: btn, buttonBg, direction: 'top', anchor }, { clear });
+    openMenu(actions, { button: btn, buttonBg, direction: 'top', anchor }, { clear });
   };
+  const openDeleteMenu = (btn, clear = null, buttonBg) => openButtonMenu(btn, ['clear'], clear, buttonBg);
+  // глаз в тулбаре выделенного индикатора (долгое нажатие) — то же, что
+  // «Скрыть все» / «Показать все» в меню легенды, вырастает из кнопки
+  const openHideMenu = (btn, buttonBg) => openButtonMenu(btn, [allHidden() ? 'show' : 'hide'], null, buttonBg);
   function closeLegendMenu() {
     closeCtxMenu(legendMenuEl);
     legendEl.classList.remove('is-open');
@@ -1168,7 +1227,7 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
 
   return {
     addDefaults,
-    openCatalog, openManager, openLegendMenu, openDeleteMenu, snackbar, dismissSnackbar,
+    openCatalog, openManager, openLegendMenu, openDeleteMenu, openHideMenu, snackbar, dismissSnackbar,
     duplicate, resetIndicator, isFav, toggleFav,
   };
 }
