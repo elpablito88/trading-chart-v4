@@ -1,0 +1,3955 @@
+/* ============================================================
+   Finam · тёмная тема. Цвета — токены дизайн-системы (блок ds-tokens,
+   scripts/sync-tokens.mjs), остальное — из Figma-переменных файла
+   «График на мобилке» (режим Dark).
+   ============================================================ */
+/* Inter 3.19 (OFL, assets/fonts/LICENSE.txt), вариативный, все начертания
+   одним файлом, с кириллицей. Именно эту версию использует Figma: ширины
+   текстовых слоёв макета сходятся с ней, а с Inter 4 из Google Fonts —
+   нет (табличные цифры у́же и другой формы). */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('assets/fonts/Inter-roman.var.woff2') format('woff2');
+}
+
+/* ds-tokens:begin — генерирует scripts/sync-tokens.mjs, руками не править */
+/* DS v0.11.0 · тема finam · режим dark */
+:root {
+  --alpha-base-0: #4F4F5900;
+  --alpha-base-4: #4F4F590A;
+  --alpha-base-8: #4F4F5914;
+  --alpha-base-16: #4F4F5929;
+  --alpha-base-24: #4F4F593D;
+  --alpha-base-32: #4F4F5952;
+  --alpha-base-40: #4F4F5966;
+  --alpha-base-56: #4F4F598F;
+  --alpha-base-72: #4F4F59B8;
+  --alpha-base-88: #4F4F59E0;
+  --alpha-base-100: #4F4F59;
+  --alpha-brand-0: #F9A60500;
+  --alpha-brand-8: #F9A60514;
+  --alpha-brand-16: #F9A60529;
+  --alpha-brand-24: #F9A6053D;
+  --alpha-brand-32: #F9A60552;
+  --alpha-brand-88: #F9A605E0;
+  --alpha-brand-100: #F9A605;
+  --alpha-negative-0: #E8414400;
+  --alpha-negative-8: #E8414414;
+  --alpha-negative-16: #E8414429;
+  --alpha-negative-24: #E841443D;
+  --alpha-negative-32: #E8414452;
+  --alpha-negative-88: #E84144E0;
+  --alpha-negative-100: #E84144;
+  --alpha-warning-0: #F9A60500;
+  --alpha-warning-8: #F9A60514;
+  --alpha-warning-16: #F9A60529;
+  --alpha-warning-24: #F9A6053D;
+  --alpha-warning-32: #F9A60552;
+  --alpha-warning-88: #F9A605E0;
+  --alpha-warning-100: #F9A605;
+  --alpha-positive-8: #1E8C6614;
+  --alpha-positive-16: #1E8C6629;
+  --alpha-positive-24: #1E8C663D;
+  --alpha-positive-32: #1E8C6652;
+  --shadow-3x: #0000003D;
+  --shadow-4x: #00000052;
+  --bg-base-default: #27272F;
+  --bg-base-secondary: #202027;
+  --bg-base-tertiary: #1A1A1F;
+  --bg-base-tooltip: #151519;
+  --bg-brand-default: #FFBA30;
+  --bg-brand-hover: #F9A605;
+  --bg-brand-active: #E08F05;
+  --bg-positive-default: #1D9169;
+  --bg-negative-default: #E84144;
+  --bg-warning-default: #F9A605;
+  --bg-inverse-default: #FAFAFC;
+  --bg-base-elevated: #2F2F37;
+  --bg-positive-hover: #20785B;
+  --bg-positive-secondary: #263737;
+  --bg-positive-secondary-hover: #263B39;
+  --bg-negative-hover: #BD393D;
+  --bg-negative-secondary: #442C31;
+  --bg-negative-secondary-hover: #562F34;
+  --bg-warning-hover: #E08F05;
+  --bg-warning-secondary: #483623;
+  --bg-warning-secondary-hover: #624222;
+  --bg-inverse-hover: #DFDFE8;
+  --bg-inverse-secondary-hover: #0000001F;
+  --bg-dark-default: #151519;
+  --bg-positive-active: #22614E;
+  --bg-negative-active: #A23439;
+  --bg-inverse-active: #C0C0CC;
+  --bg-inverse-secondary: #00000014;
+  --bg-inverse-secondary-active: #00000029;
+  --bg-dark-hover: #2F2F37;
+  --bg-dark-active: #4F4F59;
+  --bg-dark-secondary-hover: #FFFFFF14;
+  --bg-dark-secondary-active: #FFFFFF29;
+  --bg-light-secondary-hover: #00000014;
+  --bg-light-secondary-active: #0000001F;
+  --bg-control-active: #F9A605;
+  --bg-control-alternative-active: #EBEBF2;
+  --bg-control-inactive: #4F4F59;
+  --bg-control-disabled: #4F4F5952;
+  --bg-toggle-active: #4F4F5966;
+  --text-base-default: #EBEBF2;
+  --text-base-secondary: #A4A4B2;
+  --text-brand-default: #F9A605;
+  --text-onbrand-default: #000000;
+  --text-positive-default: #1EA977;
+  --text-negative-default: #FA5255;
+  --text-warning-default: #F9A605;
+  --text-base-hover: #C0C0CC;
+  --text-base-tertiary: #6F6F7C;
+  --text-brand-hover: #FFBA30;
+  --text-brand-active: #FFC759;
+  --text-brand-ondark: #F9A605;
+  --text-disabled-default: #4F4F59;
+  --text-inverse-default: #1A1A1F;
+  --text-ondark-default: #FFFFFF;
+  --text-onpositive-default: #FFFFFF;
+  --text-onnegative-default: #FFFFFF;
+  --text-onwarning-default: #000000;
+  --text-positive-hover: #3EB38B;
+  --text-positive-active: #6ACAAA;
+  --text-negative-hover: #FC7A7C;
+  --text-negative-active: #FD9699;
+  --text-warning-hover: #FFBA30;
+  --text-warning-active: #FFC759;
+  --text-onbrand-secondary: #0000008F;
+  --text-onpositive-secondary: #FFFFFFA3;
+  --text-onnegative-secondary: #FFFFFFA3;
+  --text-onlight-default: #1A1A1F;
+  --text-disabled-onlight: #C0C0CC;
+  --text-inverse-disabled: #0000003D;
+  --icon-base-default: #EBEBF2;
+  --icon-brand-default: #F9A605;
+  --icon-base-hover: #C0C0CC;
+  --icon-base-tertiary: #6F6F7C;
+  --icon-brand-hover: #FFBA30;
+  --icon-brand-secondary: #BF7308;
+  --icon-disabled: #4F4F59;
+  --icon-disabled-ondark: #FFFFFF29;
+  --icon-inverse-default: #1A1A1F;
+  --icon-negative-ondark: #FA5255;
+  --icon-ondark: #FFFFFF;
+  --icon-ondark-secondary: #FFFFFF7A;
+  --icon-onpositive-default: #FFFFFF;
+  --icon-onnegative-default: #FFFFFF;
+  --icon-onwarning-default: #000000;
+  --icon-positive-ondark: #1EA977;
+  --icon-oncontrol-default: #000000B8;
+  --icon-oncontrol-disabled: #FFFFFF3D;
+  --border-base-default: #373740;
+  --border-base-secondary: #2F2F37;
+  --border-brand-default: #8A550F;
+  --border-base-bold: #DFDFE8;
+  --border-base-select: #4F4F59;
+  --border-brand-active: #E08F05;
+  --border-brand-focus: #624222;
+  --border-inverse-default: #6F6F7C;
+  --border-negative-focus: #562F34;
+  --border-positive-focus: #263B39;
+  --border-base-strong: #4F4F59;
+  --border-positive-default: #254840;
+  --border-negative-default: #6D3035;
+  --border-warning-default: #8A550F;
+  --border-warning-focus: #624222;
+  --border-ondark-default: #FFFFFF8F;
+  --border-onlight-default: #0000007A;
+  --border-disabled-default: #4F4F5966;
+  --shadow-menu-popover: 0px 0px 1px 0px #0000003D, 0px 5px 10px 0px #00000052, 0px 15px 30px 0px #00000052;
+}
+/* ds-tokens:end */
+
+:root {
+  /* метка сборки — читается панелью диагностики */
+  --build: "2026-11-25 13:08 UTC";
+
+  /* Цвета — роли DS из блока ds-tokens выше (--bg-base-default,
+     --alpha-base-16…). Здесь только то, чего в DS нет: имена и значения —
+     Figma-переменные макета, режим Dark. */
+  --bg-base-active:      #373740;                 /* bg/base/active: pressed ячеек и карточек */
+  --bg-opacity-default:  rgba(39, 39, 47, .56);   /* bg/opacity/default */
+  --bg-glass-default:    rgba(39, 39, 47, .80);   /* bg/glass/default */
+  --icon-base-secondary: var(--text-base-secondary);  /* icon/base/secondary */
+  --shadow-2x:           rgba(0, 0, 0, .12);      /* shadow/2x */
+  --shadow-5x:           rgba(0, 0, 0, .40);      /* shadow/5x: тень modalDialog у календаря */
+  --bg-brand-select-active: #F9A60529;            /* bg/brand/select-active: выбранный день */
+  /* iOS keyboard (5582:265034) — системные цвета клавиатуры, в DS их нет */
+  --ios-kb-bg:           #2E2E2E;                 /* Background / Keyboard BG */
+  --ios-kb-key:          #646464;                 /* Background / Primary BG */
+  --ios-kb-key-down:     #8C8C8C;                 /* нажатая клавиша — светлее, как в iOS */
+  --ios-kb-shadow:       rgba(0, 0, 0, .3);       /* тень клавиши 0 1 0 */
+  --ios-kb-label:        #FFFFFF;                 /* цифры, буквы, стирание, dragger */
+  --bg-overlay-default:  rgba(0, 0, 0, .48);      /* bg/overlay/default: #0000007A */
+  --alpha-base-12:       #4F4F591F;               /* opacity/base/12: заливка Slider-Input v3 */
+  --alpha-base-64:       #4F4F59A3;               /* opacity/base/64: выбранная Line.Button */
+  --icon-base-active:    #EBEBF2;                 /* icon/base/active: линия выбранной Line.Button */
+  --border-base-select-hover: #6F6F7C;            /* border/base/select-hover: ручка в Pressed */
+  --bg-light-default:    #FFFFFF;                 /* bg/light/default: рамка ручки прозрачности */
+  /* шахматка под полосой прозрачности (Style Sheet → Pattern, 4775:185687) */
+  --checker-a:           #BBBBBB;
+  --checker-b:           #FFFFFF;
+
+  /* данные графика (data/*) — в DS группы нет */
+  --data-graph-grow:     var(--bg-positive-default);
+  --data-graph-fall:     var(--bg-negative-default);
+  --data-gridline-hi:    var(--alpha-base-32);
+
+  /* радиусы / спейсинг */
+  --radius-xs: 4px;
+  --radius-s:  6px;
+  --radius-m: 10px;
+
+  /* нижний отступ панелей: трейд-панель и панель алерта считают от него,
+     чтобы вторая точно перекрывала первую */
+  --tp-pb: 20px;
+  --tp-pb-b: 16px;   /* вариант Б (Proto 3): Order buttons pb 16 */
+
+  /* тайминги анимаций */
+  /* Тулбар выделения. Пружина стартовала с нулевой скорости и выглядела
+     вялой; ease-out quint (.22, 1, .36, 1) — быстрее, но хотелось ещё.
+     Ease-out expo: стартовая скорость ≈ 6.25× средней (у quint ≈ 4.5×),
+     а 360 мс вместо 300 удлиняют хвост — остановка мягче. */
+  --tb-ease: cubic-bezier(.16, 1, .3, 1);
+  /* Режим точности Slider-Input: полоса разжимается и растёт во всю ширину,
+     вокруг всё гаснет — и обратно. Мягкий старт: ease-out expo тулбара тут
+     прыгал на первом кадре (на выходе поле дёргалось, наезжая на степперы) */
+  --fine-dur: 400ms;   /* возврат на место; 300 — разжатие после удержания казалось рывком */
+  --fine-in: 150ms;    /* разжатие и рост во всю ширину */
+  --fine-ease: cubic-bezier(.3, 0, .2, 1);
+  /* Закрытие: сдвиг с той же кривой ease-out (зеркальная ease-in слишком
+     долго разгонялась). Тулбар гаснет сразу и быстро, а период и кнопки
+     заявки проявляются, только когда он почти прозрачный, — иначе в финале
+     кнопки видны наполовину под уходящей панелью.
+     Тайминги: вход — от 360 / 240 / 220 мс × 0.85, выход — от
+     360 / 140 / 100 / 220 мс × 0.7. */
+  --tb-in: 306ms;           /* вход: выезд тулбара */
+  --tb-in-fade: 204ms;      /* вход: тулбар проявляется */
+  --tb-panels-out: 187ms;   /* вход: период и кнопки заявки гаснут */
+  --tb-out: 252ms;          /* выход: тулбар уезжает */
+  --tb-out-fade: 98ms;      /* выход: тулбар гаснет с начала закрытия */
+  --tb-panels-delay: 70ms;  /* выход: период и кнопки — после этой паузы */
+  --tb-panels-in: 154ms;    /* выход: период и кнопки проявляются */
+
+  --ease-out-quick: cubic-bezier(.22, .61, .36, 1);
+  --ease-emphasized: cubic-bezier(.2, .9, .2, 1);
+  --dur-in:  180ms;
+  --dur-out: 110ms;
+  --bubble-delay: 200ms;  /* баббл над перекрестием — после отпускания пальца */
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg-base-tertiary);
+  color: var(--text-base-default);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.tnum, .tabular { font-variant-numeric: lining-nums tabular-nums; }
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+
+svg { display: block; }
+
+/* ── Каркас экрана ─────────────────────────────────────────── */
+.screen {
+  --sb-h: 62px;   /* статус-бар iPhone 17 = safe area сверху */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  /* 430 — ширина iPhone Pro Max: на десктопе экран шире не растягиваем */
+  max-width: 430px;
+  margin: 0 auto;
+  background: var(--bg-base-tertiary);
+  overflow: hidden;
+  /* Долгие нажатия здесь наши (перекрестие, меню легенды и корзины,
+     шаблона): без этого iOS по удержанию выделяет весь экран — меню
+     открывается уже под пальцем, — и тапы перестают доходить */
+  -webkit-user-select: none;
+          user-select: none;
+  -webkit-touch-callout: none;
+}
+/* поля ввода (поиск, название шаблона, цена алерта) остаются редактируемыми */
+/* Полосы прокрутки не рисуем нигде на экране: на телефоне их нет, а на
+   компьютере (macOS с мышью, Windows) системная полоса выдаёт, что это
+   не телефон. Прокрутка колесом, тачпадом и пальцем остаётся. */
+.screen, .screen * { scrollbar-width: none; }
+.screen ::-webkit-scrollbar { display: none; }
+.screen input[type="text"],
+.screen input[type="search"] { -webkit-user-select: text; user-select: text; }
+/* В standalone панелей браузера нет, а 100dvh на iOS отдаёт высоту меньше
+   окна — снизу оставалась полоса фона того же цвета. position: fixed +
+   inset: 0 растягивает экран по вьюпорту напрямую, мимо dvh и мимо высот
+   html/body; освободившееся забирает график. */
+.screen.is-standalone {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+/* is-device — настоящий телефон: установленное приложение или мобильный
+   браузер (src/app.js). Статус-бар, Home Indicator и полосу под шторками
+   там рисует система или браузер — моки макета не показываем, место под
+   ними — safe-area. Моки остаются только в браузере на компьютере, где
+   прототип смотрят как макет. */
+.screen.is-device {
+  /* как в макете: pb 20 у «Order buttons» + место под Home Indicator.
+     Раньше было max(20, инсет) — график выходил на 20 выше макета, и
+     тулбар с каруселью садился на шкалу времени. */
+  --tp-pb: calc(20px + env(safe-area-inset-bottom, 0px));
+  --tp-pb-b: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Header → Symbol profile · 168 ─────────────────────────── */
+.header {
+  /* Ни у «Header → Symbol profile», ни у «Frozen glass area» в Figma нет
+     заливки: весь экран лежит на bg/base/tertiary, а оттенок сверху даёт
+     размытое пятно-логотип (слой «sadasda 1») под frozen glass. Поэтому
+     здесь фона нет — иначе на стыке с таббаром появляется ступенька. */
+  position: relative;
+  flex: 0 0 auto;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.header__glow {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% + .5px);
+  top: -480px;
+  width: 640px;
+  height: 640px;
+  transform: translateX(-50%);
+  opacity: .35;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.header__frozen {
+  position: relative;
+  z-index: 2;
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+}
+
+/* Status Bar — iPhone 17 (402 × 874): 62, как safe area сверху; время и
+   значки по центру Dynamic Island (y 11…48) */
+.status-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--sb-h);
+  padding: 0 32px 2px 36px;
+}
+.status-bar__time {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding-top: 1.5px;
+  font-family: -apple-system, "SF Pro Display", Inter, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-base-default);
+}
+.status-bar__logo {
+  position: absolute;
+  left: 50%;
+  top: 19.5px;
+  transform: translateX(-50%);
+}
+.status-bar__icons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  height: 22px;
+  color: var(--icon-base-default);
+}
+/* на телефоне статус-бар рисует ОС (в браузере — над его панелью) */
+.screen.is-device .status-bar { display: none; }
+/* Вместе с моком статус-бара шапка теряет свои 44, и пятно-логотип
+   оказывается на эти же 44 ниже, чем в макете. Поднимаем: в Figma его
+   верх на -480 от верха фрейма, а фрейм начинается со статус-бара. */
+.screen.is-device .header__glow { top: -524px; }
+.screen.is-device .navbar-base { padding-top: env(safe-area-inset-top, 0px); }
+
+/* Navbar · 56 */
+.navbar-base { position: relative; }
+.navbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 52px;
+  overflow: hidden;
+}
+.navbar__left {
+  position: absolute;
+  left: 0; top: 0;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 11px 12px 11px 4px;
+  z-index: 3;
+}
+.navbar__middle {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 2px 0 2px 16px;
+  overflow: hidden;
+  z-index: 2;
+}
+.navbar__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+/* Tag: bg opacity/base/24, px 4, py 2, gap 2, радиус 4 */
+.navbar__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--alpha-base-24);
+  color: var(--icon-base-secondary);
+}
+.navbar__tag-text {
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 12px;
+  letter-spacing: .144px;
+  color: var(--text-base-secondary);
+  white-space: nowrap;
+}
+.navbar__tag-icon svg { width: 12px; height: 12px; }
+.navbar__right {
+  position: absolute;
+  right: 0; top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 56px;
+  padding: 0 8px;
+  /* над заголовком: Middle group в макете шириной 289 заходит под кнопки,
+     и тап по колокольчику ловил заголовок */
+  z-index: 3;
+}
+.icon-btn { display: flex; align-items: center; color: var(--icon-base-default); }
+.icon-btn--nav { color: var(--icon-base-default); }
+.icon-btn--pad10 { padding: 10px; }
+.icon-btn.is-brand { color: var(--icon-brand-default); }
+
+/* Quote details · 68 */
+.quote {
+  display: flex;
+  align-items: center;
+  padding: 4px 16px 8px;
+  overflow: hidden;
+}
+.quote__symbol { flex: 0 0 auto; width: 40px; height: 40px; }
+.quote__last {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-left: 12px;
+}
+.quote__price {
+  display: flex;
+  align-items: center;
+  gap: 0;                   /* знак валюты — через тонкий пробел в разметке (правило интерфейса), было 2 */
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -1.056px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.quote__change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-positive-default);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.quote__change.is-negative { color: var(--text-negative-default); }
+.quote__amount { display: flex; align-items: center; gap: 1px; font-weight: 500; letter-spacing: -.224px; }
+/* знак валюты — через тонкий пробел в разметке; зазор группы 1 у него
+   снят, чтобы отбивка была ровно тонким пробелом */
+.quote__cur { margin-left: -1px; }
+.quote__pct { font-weight: 500; letter-spacing: -.224px; }
+.quote__ohl { display: flex; align-items: center; justify-content: flex-end; }
+.quote__ohl-labels,
+.quote__ohl-values { display: flex; flex-direction: column; font-size: 11px; line-height: 16px; }
+.quote__ohl-labels { align-items: center; width: 30px; color: var(--text-base-secondary); letter-spacing: .055px; }
+.quote__ohl-values {
+  align-items: flex-end;
+  padding-left: 8px;
+  font-weight: 500;
+  letter-spacing: -.055px;
+  color: var(--text-base-default);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* ── Tabbar · 56 ───────────────────────────────────────────── */
+.tabbar {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+}
+.tabbar__scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabbar__scroll::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border-radius: var(--radius-m);
+  background: var(--alpha-base-16);
+  color: var(--text-base-secondary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  white-space: nowrap;
+}
+.tab.is-active { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+
+/* ── Toolbar · 56 ──────────────────────────────────────────── */
+.toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--bg-base-tertiary);
+}
+.tf-btn {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-radius: var(--radius-m);
+  background: var(--alpha-base-24);
+  color: var(--text-base-default);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+}
+.tool-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: var(--radius-m);
+  color: var(--icon-base-default);
+}
+.tool-btn:active, .tf-btn:active { background: var(--alpha-base-32); }
+
+/* ── Chart ─────────────────────────────────────────────────── */
+/* Chart.Easy.ReturnButton (Figma 1924:167026): 28, p spacing/micro 2,
+   радиус 48, bg/base/default, тень cardLow (shadow/x), шеврон 24
+   icon/base/secondary. В 12 от шкалы цен (50) и в 7 над таймлайном (32). */
+.chart__return {
+  position: absolute;
+  right: 62px;
+  bottom: 39px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 48px;
+  background: var(--bg-base-default);
+  color: var(--icon-base-secondary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .06), 0 7px 15px rgba(0, 0, 0, .06);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(.8);
+  transition: opacity 120ms ease-in, transform 120ms ease-in, visibility 0s linear 120ms;
+}
+.chart__return.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s;
+}
+.chart__return svg { flex: none; display: block; }
+/* Bottom.Button.Auto (Kit.Chart 2981:69990): поверх низа шкалы цен — Fade 26
+   от bg шкалы к прозрачному, под ним Bottom p 4 и Toggle button: рамка 1
+   border/base/select, радиус radius/togglebuttonxs 6, py 2 px 4 + текст px 4,
+   Caption 11/Regular, ❖/toggle/label/default (= text/base/secondary) */
+.chart__auto {
+  position: absolute;
+  right: 0;
+  bottom: 32px;                 /* над .Chart.Timeline */
+  z-index: 1;
+  width: 50px;                  /* .Chart.PriceBar */
+  padding-top: 26px;
+  background: linear-gradient(to top, var(--bg-base-tertiary) calc(100% - 26px), transparent);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease-in, visibility 0s linear 120ms;
+}
+.chart__auto.is-shown { opacity: 1; visibility: visible; transition: opacity 160ms ease-out, visibility 0s; }
+.chart__autobtn {
+  display: block;
+  width: calc(100% - 8px);
+  margin: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-base-select);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: .055px;
+  color: var(--text-base-secondary);
+  text-align: center;
+}
+.chart__autobtn:active { background: var(--alpha-base-16); }
+.chart {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--bg-base-tertiary);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.chart__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.watermark {
+  position: absolute;
+  left: 8px;
+  bottom: 40px;      /* 32 таймлайн + 8 отступ: водяной знак внутри области цен */
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: var(--radius-m);
+  background: var(--bg-opacity-default);
+  box-shadow:
+    0 0 .5px 0 var(--shadow-2x),
+    0 5px 10px 0 var(--shadow-2x),
+    0 15px 30px 0 var(--shadow-2x);
+  pointer-events: none;
+}
+.watermark__flame { display: block; width: 18px; height: 18px; }
+.watermark__flame svg { width: 100%; height: 100%; }
+/* Вариант Б (Proto 3, «Logo - modes» 1674:145067): без подложки и тени,
+   рамка 16 в 12 от левого края и в 16 над таймлайном; пламя 18 × 18 от
+   её верхнего левого угла (в макете тоже выходит за рамку на 2). */
+html[data-variant="b"] .watermark {
+  left: 12px;
+  bottom: 46px;      /* 32 таймлайн + 16 отступ − 2 выхода пламени за рамку */
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Chart.Bubble.Mobile · 168 × 48 (+8 хвостик) */
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(.92);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-out) linear,
+    transform var(--dur-out) var(--ease-out-quick),
+    visibility 0s linear var(--dur-out);
+  will-change: transform, opacity;
+}
+.bubble.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  visibility: visible;
+  /* пауза после отпускания пальца: баббл не выскакивает под ним */
+  transition:
+    opacity var(--dur-in) linear var(--bubble-delay),
+    transform var(--dur-in) var(--ease-emphasized) var(--bubble-delay),
+    visibility 0s linear var(--bubble-delay);
+}
+.bubble__box {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 4px;
+  border-radius: var(--radius-m);
+  background: var(--bg-glass-default);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  overflow: hidden;
+}
+.bubble__btn {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px;
+  color: var(--icon-base-default);
+}
+.bubble__btn.is-buy  { color: var(--data-graph-grow); }
+.bubble__btn.is-sell { color: var(--data-graph-fall); }
+.bubble__btn:active { opacity: .55; }
+.bubble__divider {
+  width: 0;
+  height: 24px;
+  border-left: .5px solid var(--data-gridline-hi);
+}
+.bubble__corner {
+  position: relative;
+  left: var(--corner-x, 84px);
+  width: 16px;
+  height: 8px;
+  margin-top: -.5px;
+  transform: translateX(-50%);
+}
+/* баббл под перекрестием (когда сверху не хватает места) */
+.bubble.is-below { flex-direction: column-reverse; transform-origin: 50% 0; }
+.bubble.is-below .bubble__corner { margin-top: 0; margin-bottom: -.5px; transform: translateX(-50%) scaleY(-1); }
+
+/* ── RangeSpan · 52 ────────────────────────────────────────── */
+/* Пока открыт тулбар выделения, выбор периода и кнопки заявки под ним
+   гаснут с той же прозрачностью, что тулбар проявляется, — нижняя часть
+   сменяется наплывом, а не перекрытием. */
+/* возвращаются, когда тулбар уже почти погас (см. --tb-panels-delay) */
+.rangespan,
+.tradepanel {
+  transition: opacity var(--tb-panels-in) ease-out var(--tb-panels-delay);
+}
+.screen.is-selecting .rangespan,
+.screen.is-selecting .tradepanel {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--tb-panels-out) ease-in;
+}
+
+/* Точный режим слайдера в расширенных настройках (src/app.js, onScrub;
+   Figma «Accurate slider», 4557:47103): график сразу под шапкой и до
+   периодов — 592 вместо 416 (внутри графика отступы 56 вместо 30, M.padFine
+   в src/chart.js: свечи не заходят под легенду). Таббар, панель
+   над графиком и кнопки заявки уходят из раскладки, периоды видны (без
+   касаний), притушены до 50 % — иначе спорят по контрасту с полосой
+   слайдера (проверено на телефоне). Без переходов: экран меняется в тот же
+   кадр, что пропадает шторка. */
+.screen.is-fine-chart :is(.tabbar, .toolbar, .chartpanel, .tradepanel) { display: none; }
+.screen.is-fine-chart .rangespan { opacity: .5; transition: none; }
+/* в установленном приложении место под Home Indicator держали кнопки
+   заявки (--tp-pb), отдельной полосы нет — теперь его держат периоды */
+.screen.is-device.is-fine-chart .rangespan { margin-bottom: var(--home-h); }
+
+.rangespan {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  background: var(--bg-base-tertiary);
+}
+.rangespan__track {
+  display: flex;
+  flex: 1 0 0;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--alpha-base-16);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.rangespan__track::-webkit-scrollbar { display: none; }
+.range-btn {
+  flex: 1 0 auto;
+  padding: 6px 12px;
+  border-radius: var(--radius-m);
+  color: var(--text-base-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  white-space: nowrap;
+}
+.range-btn.is-active { background: var(--alpha-base-32); color: var(--text-base-default); }
+
+/* ── TradePanel · 64 ───────────────────────────────────────── */
+.tradepanel {
+  /* Figma «Order buttons»: pt 12 + кнопки 40 + pb 20 = 72,
+     индикатор страниц абсолютно на top 60 */
+  position: relative;
+  flex: 0 0 auto;
+  padding: 12px 16px var(--tp-pb);
+  background: var(--bg-base-tertiary);
+}
+.tradepanel__row { display: flex; gap: 12px; width: 100%; }
+.trade-btn {
+  flex: 1 0 0;
+  min-width: 0;
+  padding: 10px 16px;
+  border-radius: var(--radius-m);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-ondark-default);
+}
+.trade-btn.is-buy  { background: var(--bg-positive-default); }
+.trade-btn.is-sell { background: var(--bg-negative-default); }
+.trade-btn:active { filter: brightness(.88); }
+.tradepanel__slider {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  width: 28px;
+  height: 2px;
+  transform: translateX(-50%);
+}
+
+/* ── Home Indicator · 34 ───────────────────────────────────── */
+.home-indicator {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg-base-tertiary);
+}
+.home-indicator span {
+  width: 140px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: var(--text-base-default);
+}
+/* На телефоне полосу home indicator рисует система (а на части устройств
+   её нет вовсе): свой блок скрываем, под кнопками остаётся --tp-pb —
+   20 по макету плюс системный инсет вместо нашего блока 34. */
+.screen.is-device .home-indicator { display: none; }
+
+
+/* ── Chart toolbar · 48 + 64 + home ────────────────────────── */
+/* Figma «Chart toolbar»: SlideNav 48, панель py 12 (40 + 24), Home Indicator 34.
+   Перекрывает RangeSpan и кнопки заявки, выезжает пружиной. */
+.charttb {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 430px; /* как у .screen */
+  background: var(--bg-base-tertiary);
+  /* выезжает с половины своей высоты, а не из-за края экрана */
+  transform: translate(-50%, 55%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform var(--tb-out) var(--tb-ease),
+    opacity var(--tb-out-fade) ease-out,
+    visibility 0s linear var(--tb-out);
+}
+/* Прозрачность короче выезда: тулбар становится плотным раньше, чем
+   доезжает, — смена нижней части выходит наплывом, а не шторкой. */
+.charttb.is-open {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform var(--tb-in) var(--tb-ease),
+    opacity var(--tb-in-fade) ease-out,
+    visibility 0s;
+}
+
+/* удалённый элемент сжимается в ноль и гаснет на месте, сосед подъезжает
+   после (carousel.js: T_DEL_OUT 160, T_DEL_IN 240) */
+.slidenav__item.is-leaving {
+  pointer-events: none;
+  transition: opacity 160ms cubic-bezier(.4, 0, 1, 1), scale 160ms cubic-bezier(.4, 0, 1, 1);
+}
+.slidenav__item.is-gone { opacity: 0; scale: 0; }
+/* Удаление (deleteSelected в app.js) — 400 в сумме, синхронно с
+   каруселью (T_DEL_OUT 160 + T_DEL_IN 240 в src/carousel.js): содержимое
+   удалённого — копией под новым — сжимается до 0,8 и гаснет, потом
+   содержимое соседа въезжает на 40 с его стороны (до того — скрыто) */
+.advbody.is-swap { animation: adv-swap-in 240ms cubic-bezier(.33, 1, .68, 1) 160ms both; }
+.advbody.is-leaving {
+  pointer-events: none;
+  transform-origin: 50% 30%;
+  animation: adv-swap-out 160ms cubic-bezier(.4, 0, 1, 1) forwards;
+}
+@keyframes adv-swap-in { from { opacity: 0; transform: translateX(var(--swap-x, 40px)); } }
+@keyframes adv-swap-out { to { opacity: 0; transform: scale(.8); } }
+
+/* SlideNav: 361 = ширина − 2×16, края гаснут на 80. Раскладку ленты
+   (ширина и положение подписей) считает src/carousel.js. */
+.slidenav {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(100% - 32px);
+  height: 48px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 80px, #000 calc(100% - 80px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 80px, #000 calc(100% - 80px), transparent 100%);
+  touch-action: none;
+  -webkit-user-select: none;
+          user-select: none;
+}
+.slidenav__item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  height: 48px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 48px;
+  letter-spacing: -.33px;
+  /* Body 15/Medium・Tnum: цифры табличные — цена алерта в степпере
+     меняется, а подпись не должна дрожать по ширине */
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--icon-brand-default);
+  white-space: nowrap;
+  text-align: center;
+  text-overflow: ellipsis;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+/* панель: px 16, py 12, между группами 16 */
+.charttb__panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 16px;
+}
+.charttb__mid { display: flex; flex: 1 0 0; align-items: center; gap: 8px; min-width: 0; }
+.charttb[data-mode="alert"] .charttb__mid[data-for="indicator"],
+.charttb[data-mode="indicator"] .charttb__mid[data-for="alert"] { display: none; }
+.charttb__right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+/* Toggle button Secondary: p 8, иконка 24, радиус 10 */
+.tb-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: var(--radius-m);
+  background: var(--alpha-base-16);
+  color: var(--icon-base-default);
+}
+.tb-toggle svg { width: 24px; height: 24px; }
+.tb-toggle.is-active { background: var(--alpha-base-32); }
+
+/* Button Secondary: p 10, иконка 20 */
+.tb-btn,
+.tb-step,
+.tb-delete,
+.tb-done {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: var(--radius-m);
+  color: var(--icon-base-default);
+}
+.tb-btn svg, .tb-step svg, .tb-delete svg, .tb-done svg { width: 20px; height: 20px; }
+.tb-btn { background: var(--alpha-base-24); }
+.tb-delete { background: var(--alpha-negative-16); color: var(--text-negative-default); }
+.tb-done { display: none; padding: 10px 28px; background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+.is-static { pointer-events: none; }
+.is-muted { color: var(--icon-base-tertiary); }
+.tb-toggle:active, .tb-step:active, .tb-delete:active, button.tb-btn:active { filter: brightness(1.25); }
+
+/* .ColorBox: 40×40, радиус 10, уголок 8×8 в 8 от правого нижнего края */
+.tb-color {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-m);
+  padding: 0;
+  border: 0;
+  background: var(--ind-color, #198CFF);
+}
+.tb-color:active { filter: brightness(1.15); }
+.tb-color__corner {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--icon-ondark);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+/* ── Chart.Palette (Figma 1080:8773) ─────────────────────────
+   340 × 296, p 16, между блоками 16, bg/base/elevated, радиус radius/xl 16.
+   Сетка 7 × 4: ячейка 44 (p 4, цвет 36, радиус 8), ряды через 4.
+   Все размеры фиксированные: на iOS сетка из 1fr + aspect-ratio
+   растягивала ячейки и наезжала на блок прозрачности.
+   Встаёт снизу по центру — над полоской Home Indicator (34), а в
+   установленном приложении — над системным отступом. */
+.palette {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 340px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--bg-base-elevated);
+  box-shadow:
+    var(--shadow-menu-popover);
+  opacity: 0;
+  visibility: hidden;
+  /* как выбор условия цены: сдвиг 4, 100 мс (pricesel-in / -out) */
+  transform: translate(-50%, 4px);
+  transition: opacity 100ms ease-in, transform 100ms ease-in, visibility 0s linear 100ms,
+    background-color 0s, box-shadow 0s;
+}
+.screen.is-device .palette { bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+.palette.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 100ms ease-out, transform 100ms ease-out, visibility 0s,
+    background-color 0s, box-shadow 0s;
+}
+.palette__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 44px);
+  grid-auto-rows: 44px;
+  row-gap: 4px;
+  width: 308px;
+}
+/* кнопка без системного оформления: Safari иначе добавляет свои
+   отступы и минимальные размеры, и ячейка перестаёт быть 44 × 44 */
+.palette__cell {
+  -webkit-appearance: none;
+          appearance: none;
+  display: block;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 0;
+  font-size: 0;
+}
+.palette__swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--c);
+  color: var(--icon-ondark);
+}
+.palette__swatch.is-light { color: var(--bg-base-tertiary); }
+.palette__swatch svg { flex: none; display: block; width: 36px; height: 36px; visibility: hidden; }
+.palette__cell[aria-selected="true"] .palette__swatch svg { visibility: visible; }
+.palette__cell.is-none { pointer-events: none; }
+.palette__cell.is-none .palette__swatch {
+  /* «без цвета»: рамка 2 icon/base/tertiary и красная диагональ */
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1.6px), var(--text-negative-default) calc(50% - 1.6px), var(--text-negative-default) calc(50% + 1.6px), transparent calc(50% + 1.6px));
+  box-shadow: inset 0 0 0 2px var(--border-inverse-default);
+}
+
+/* блок прозрачности: заголовок 20, ниже через 4 — строка 36 */
+.palette__section { display: flex; flex-direction: column; gap: 4px; }
+.palette__title {
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+}
+
+/* Opticaly: px 8, gap 12 — слайдер 220 × 20 и поле значения 60 × 36 */
+.palette__opacity { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 8px; }
+.palette__slider {
+  position: relative;
+  flex: 0 0 220px;
+  height: 36px;
+  touch-action: none;
+  cursor: pointer;
+  outline: none;
+}
+.palette__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 20px;
+  border-radius: 100px;
+  /* шкала от 10 % до 100 % выбранного цвета, как BG слайдера в макете */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), var(--c));
+}
+.palette__knob {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--k, 1) * (100% - 32px));
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--icon-ondark);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .12), 0 2px 4px rgba(0, 0, 0, .12);
+  pointer-events: none;
+}
+.palette__value {
+  flex: 0 0 60px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--alpha-base-24);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-default);
+  text-align: center;
+}
+
+/* поле цены алерта со степперами */
+.tb-input {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  min-width: 0;
+  height: 40px;
+  border-radius: var(--radius-m);
+  background: var(--alpha-base-16);
+}
+.tb-input__value {
+  flex: 1 0 0;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text-base-default);
+  /* 16px против автозума iOS на фокусе */
+  font: 400 16px/20px Inter, -apple-system, sans-serif;
+  letter-spacing: -.056px;
+  text-align: center;
+}
+.tb-input__value:focus { outline: none; }
+.tb-input__value[readonly] { pointer-events: none; }
+
+/* мок home indicator; в standalone — только системный инсет */
+/* ── Вариант Б (Figma Proto 2, Update 3848:33404) ──────────
+   Тулбар 142: grabber 12 + карусель 48 + панель 48 + home 34, фон —
+   градиент bg/base/tertiary (до 36 %) → bg/base/default. Выбор условия
+   цены (100) встаёт на место карусели с панелью. */
+.charttb[data-variant="a"] .charttb__grabber,
+.charttb[data-variant="a"] .tbb,
+.charttb[data-variant="a"] .pricesel,
+.charttb[data-variant="a"] .charttb__pad,
+.charttb[data-variant="b"] .charttb__panel { display: none; }
+.charttb[data-mode="alert"] .tbb[data-for="indicator"],
+.charttb[data-mode="indicator"] .tbb[data-for="alert"] { display: none; }
+.charttb[data-variant="b"] { background: linear-gradient(180deg, var(--bg-base-tertiary) 36%, var(--bg-base-default)); }
+.charttb[data-variant="b"] .slidenav {
+  /* Navbar → Indicator settings (3847:99338): px 8 + Carousel px 20, py 4;
+     края гаснут Fade 72 */
+  width: calc(100% - 56px);
+  height: 40px;
+  margin: 4px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 72px, #000 calc(100% - 72px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 72px, #000 calc(100% - 72px), transparent 100%);
+}
+.charttb[data-variant="b"] .slidenav__item { height: 40px; line-height: 40px; }
+/* подписи алертов в Б — text/base/default, у индикаторов — свой цвет линии */
+.charttb[data-variant="b"][data-mode="alert"] .slidenav__item { color: var(--text-base-default); }
+/* выбор условия цены — вместо карусели и панели */
+.charttb[data-variant="b"] .pricesel { display: none; }
+.charttb[data-variant="b"].is-pricesel .pricesel { display: flex; }
+.charttb[data-variant="b"].is-pricesel .slidenav,
+.charttb[data-variant="b"].is-pricesel .tbb,
+.charttb[data-variant="b"].is-pricesel .charttb__pad { display: none; }
+
+/* Grabber (Navbar, 3848:10364): pt 5, ручка 35 × 5 border/base/strong,
+   радиус rounded, pb 2 — 12; в шторке настроек pb 4 — 14. Шторка настроек
+   есть и у индикатора, и у алерта — ручка у обоих. */
+.charttb__grabber {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 100%;
+  height: 12px;
+  padding-top: 5px;
+}
+.charttb__grabber span { width: 35px; height: 5px; border-radius: 1000px; background: var(--border-base-strong); }
+/* Зона захвата шире видимой: ещё 8 над тулбаром, до низа графика (подписи
+   времени). Касание псевдоэлемента достаётся самой ручке — свайп ловит
+   src/adv-sheet.js. */
+.charttb__grabber { position: relative; }
+.charttb__grabber::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+.charttb__pad { display: none; }
+/* Подсказка «шторку можно потянуть»: первый индикатор на пустом графике —
+   ручка качается и плавно встаёт (src/app.js, hintGrabber). Ход и темп — с
+   видео-референса: 8 pt от края до края, цикл 1,4 с, синус с паузой на
+   краях. Конец затухает: последний размах — в половину хода (0,6 с), к месту
+   ручка подходит за 0,8 с с длинным хвостом замедления. Всего 4,55 с; ждёт,
+   пока тулбар доедет (--tb-in). */
+.charttb { --grabber-hint-amp: 4px; }
+.charttb.is-grabber-hint .charttb__grabber span {
+  animation: grabber-hint 4.55s cubic-bezier(.37, 0, .63, 1) var(--tb-in);
+}
+@keyframes grabber-hint {
+  0%, 100% { transform: none; }
+  7.69%, 38.46%, 69.23% { transform: translateY(calc(-1 * var(--grabber-hint-amp))); }
+  23.08%, 53.85% { transform: translateY(var(--grabber-hint-amp)); }
+  82.42% {
+    transform: translateY(calc(var(--grabber-hint-amp) / 2));
+    animation-timing-function: cubic-bezier(.3, 0, .1, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .charttb.is-grabber-hint .charttb__grabber span { animation: none; }
+}
+
+/* Alert / Indicator Panel (Figma Proto 3, 1674:145703): 48, px spacing/2xl 28,
+   py 0; группы по краям и в центре, кнопки центральной через 8 */
+.tbb {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 48px;
+  padding: 0 28px;
+}
+.tbb__group { display: flex; gap: 8px; }
+/* Button M ghost: p 12, иконка 24, радиус radius/buttonM 10, ❖/button/label/ghost */
+.tbb__btn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);
+}
+.tbb__btn svg { width: 24px; height: 24px; }
+/* сигналы — только у индикаторов, которые их поддерживают; тип линии — у тех, где есть линии (app.js) */
+[data-signals][hidden],
+[data-act="linetype"][hidden] { display: none; }
+button.tbb__btn:active:not(:disabled) { background: var(--alpha-base-24); }
+/* неактивная — как у кнопок шторок (sheet__cta) */
+.tbb__btn:disabled { opacity: .4; cursor: default; }
+/* удержание − / + не должно вызывать выделение или выноску iOS */
+.tbb__btn, .tb-step, .tb-delete { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Ic_Color (Figma 1696:151501) — кольцо с точкой, цветом линии индикатора */
+.tbb__color { width: 24px; height: 24px; color: var(--ind-color, #007BE3); }
+
+/* ── Расширенные настройки индикатора (Б) ─────────────────────
+   Figma «Indicator Advanced Settings» (3189:121055). Тулбар вырастает в
+   шторку: высоту, прогресс до mid (--adv-p, 0…1) и сдвиг вниз
+   (--adv-shift) ведёт src/adv-sheet.js. Шапка — grabber и карусель — та же,
+   нижняя панель гаснет к середине пути, Action bar проявляется после. */
+.charttb.is-sheet {
+  z-index: 52;   /* выше шторок (50): вход из «Добавить индикатор» */
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, var(--adv-shift, 0px));
+  transition: none;
+  /* Indicator.Select.Mobile (3848:33957): bg/base/tertiary, сверху 36, как
+     у всех шторок; набирается в первой четверти пути, у тулбара его нет */
+  background: var(--bg-base-tertiary);
+  border-radius: calc(min(1, var(--adv-p, 0) * 4) * 36px) calc(min(1, var(--adv-p, 0) * 4) * 36px) 0 0;
+}
+/* градиент тулбара остаётся под панелью и гаснет вместе с ней */
+.charttb.is-sheet::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  height: var(--adv-hc, 146px);
+  background: linear-gradient(180deg, var(--bg-base-tertiary) 36%, var(--bg-base-default));
+  opacity: calc(1 - var(--adv-p, 0));
+  pointer-events: none;
+}
+/* шапка сверху, панель с home — у нижнего края. Carousel — 48 и в
+   тулбаре, и в шторке; растёт только grabber: pb 2 → 4 (12 → 14), без
+   скачка */
+.charttb.is-sheet .charttb__grabber { height: calc(12px + var(--adv-p, 0) * 2px); }
+.charttb.is-sheet .slidenav { margin-bottom: auto; }
+/* Корзина слева и в панели, и в Action bar стоит на одном месте (px 28,
+   слот 48) — её не гасим: остаётся та, что в панели, над Fade футера, а
+   корзина футера только держит раскладку. Гаснут остальные группы. */
+.charttb.is-sheet .tbb {
+  position: relative;
+  z-index: 3;
+  transition: none;
+}
+.charttb.is-sheet .tbb__group:not(:first-child) { opacity: calc(1 - var(--adv-p, 0) * 2); }
+/* панель лежит над Action bar во всю ширину: в развёрнутой шторке тапы
+   ловит только её корзина, остальное проходит к кнопкам футера */
+.charttb.is-expanded .tbb { pointer-events: none; }
+.charttb.is-expanded .tbb__group:first-child { pointer-events: auto; }
+.charttb.is-sheet > .charttb__home { position: relative; z-index: 3; pointer-events: none; }
+
+/* Вариант А: шторку открывает кнопка «Настройки» (свайпом — нет: у тулбара
+   нет grabber). Шапка — карусель 48 без grabber; гаснет панель тулбара А
+   (64), у тулбара сплошной фон — градиента под панелью нет; корзина в
+   Action bar своя (у А она в панели справа, не на месте левой). */
+.charttb[data-variant="a"].is-sheet::before { display: none; }
+.charttb[data-variant="a"].is-sheet .charttb__panel {
+  position: relative;
+  z-index: 3;
+  opacity: calc(1 - var(--adv-p, 0) * 2);
+  transition: none;
+}
+.charttb[data-variant="a"].is-expanded .charttb__panel { pointer-events: none; }
+.charttb[data-variant="a"] .advbody { top: 48px; }   /* Carousel 48 без grabber */
+.charttb__grabber, .charttb .slidenav { touch-action: none; }
+
+/* Content (3848:33971): pt 8 от карусели, px 20, pb 40 + место под Footer.
+   Прокрутка — только в max, в mid вертикальный жест разворачивает шторку. */
+.advbody {
+  position: absolute;
+  top: 62px;   /* Grabber 14 + Carousel 48 */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  padding: 8px 20px calc(40px + 48px + var(--home-h));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: calc(var(--adv-p, 0) * 1.5 - .25);
+}
+.charttb.is-sheet .advbody { display: block; }
+.charttb.is-max .advbody { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* H5/Semi Bold, text/base/secondary, py 16 */
+/* название индикатора над описанием: H5/Semi Bold text/base/default, py 16 */
+.advbody__title {
+  padding: 16px 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.216px;
+  color: var(--text-base-default);
+}
+/* Body 14/Regular, абзацы описания через 8 */
+.advbody__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-default);
+}
+.advbody__text + .advbody__text { margin-top: 8px; }
+/* ввод с клавиатуры: снизу место под клавиатуру — поле прокручивается над ней */
+/* --kb-est — прикидка высоты, пока клавиатура ещё не выехала (src/app.js,
+   liftForKeyboard), и запас, пока содержимое опускается после её ухода */
+.charttb.is-editing .advbody { padding-bottom: calc(40px + 48px + var(--home-h) + max(var(--kb-inset, 0px), var(--kb-est, 0px))); }
+
+/* Frame 7: форма из секций через spacing/xl 24 — параметры, стили, ячейки,
+   описание; поля внутри секции через spacing/xs 8 (и строки стилей тоже).
+   br — новая секция среди параметров (у Alligator — периоды и сдвиги):
+   те же 24, то есть 8 зазора + 16 */
+.advform { display: flex; flex-direction: column; gap: 24px; }
+.advgroup { display: flex; flex-direction: column; gap: 8px; }
+.advgroup > .is-br { margin-top: 16px; }
+.advabout { gap: 0; }
+.advabout:empty { display: none; }
+
+/* Параметр (3707:28861): Slider-Input и степперы через 4. Группа степперов —
+   opacity/base/16, p 2, радиус 12; кнопка p buttons-padding 10, радиус
+   radius/buttons 10, иконка 20 ❖/button/label/ghost (= icon/base/secondary) */
+.advparam,
+.advline { position: relative; display: flex; align-items: center; gap: 4px; }
+.advparam .sinput,
+.advline .sinput { flex: 1 1 0; min-width: 0; }
+.advsteps,
+.advline__btns {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--alpha-base-16);
+}
+.advsteps__btn,
+.advline__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--icon-base-secondary);
+  -webkit-user-select: none;
+          user-select: none;
+  -webkit-touch-callout: none;
+}
+.advsteps__btn:active,
+.advline__btn:active { background: var(--alpha-base-16); }
+.advsteps__btn svg { width: 20px; height: 20px; pointer-events: none; }
+/* Линия (3707:28875): толщина, рядом кнопки типа и цвета — p 8, иконка 24;
+   тип — иконкой цвета самой линии (его ставит src/adv-form.js) */
+.advline__btn { padding: 8px; }
+.advline__btn svg { width: 24px; height: 24px; pointer-events: none; }
+
+/* Выбор типа (Line type, 3707:29643) — на месте строки: px 24, py 2, три
+   кнопки через 16 (px 4, py 8, радиус 10), иконка 24 icon/base/secondary,
+   выбранная — icon/brand/default */
+.advline.is-picking > :not(.advpick) { visibility: hidden; }
+.advpick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 16px;
+  padding: 2px 24px;
+  background: var(--bg-base-tertiary);
+  animation: advpick-in 120ms ease-out;
+}
+@keyframes advpick-in { from { opacity: 0; } }
+.advpick__btn {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  border-radius: 10px;
+  color: var(--icon-base-secondary);
+}
+.advpick__btn:active { background: var(--alpha-base-16); }
+.advpick__btn[aria-checked="true"] { color: var(--icon-brand-default); }
+.advpick__btn svg { width: 24px; height: 24px; pointer-events: none; }
+
+/* Поле изменено относительно умолчания (Ellipse 8, 3295:28006): точка 5
+   icon/base/secondary в 8 от края содержимого — в поле отступа слева,
+   по центру строки. */
+.advparam.is-changed::after,
+.advline.is-changed::after,
+.advcell.is-changed::after {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--icon-base-secondary);
+  pointer-events: none;
+}
+/* Ячейки (3707:28885): каждая отдельно, через 8 — bg/base/default,
+   radius/l 16. Cell → Base 48: pl 4 + обёртка pl 12 pr 8; подпись Body 15
+   Regular text/base/secondary, py 13; справа значение Body 15
+   text/base/default (pr 8) и chevron.up-down 24 icon/base/tertiary; у
+   «Сигналов» — иконка 20 icon/base/secondary и Switch (px 8). */
+.advcells { display: flex; flex-direction: column; gap: 8px; }
+.advcell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px 0 16px;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+  text-align: left;
+  cursor: pointer;
+}
+.advcell:active { background: var(--alpha-base-16); }
+.advcell__label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 13px 8px 13px 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-secondary);
+}
+.advcell__label svg { width: 20px; height: 20px; color: var(--icon-base-secondary); }
+.advcell__value {
+  padding-right: 8px;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+/* значение со стрелками — кнопка выбора: из неё вырастает меню (src/menu.js) */
+.advcell__pick { flex: none; display: flex; align-items: center; }
+.advcell__pick > svg { flex: none; width: 24px; height: 24px; color: var(--icon-base-tertiary); }
+
+/* Тип цены — контекстное меню под ячейкой (Context menu → selectable,
+   4199:37372): у выбранного галочка слева, у остальных пустой слот 24.
+   Вид меню, пункта и раскрытие — у .ctxmenu ниже. */
+.advmenu { z-index: 8; }
+
+/* ── Расширенные настройки алерта (src/alert-form.js) ──────────
+   Figma «Alert - Setting mid» (4078:35456). Frame 7 — блоки через 16:
+   Price select 88 (пункты 80 + pb 8), Price 76 (поле 44, подсказка через
+   8, pb 8), Text.Input 56. */
+.alertform { gap: 16px; }
+/* Price select (4346:44828): те же пункты, что в тулбаре (.pricesel__item),
+   по центру через 8; ряд 360 шире содержимого 353 — выходит поровну за
+   края, как в макете (x −3,5) */
+.advcond {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.advcond .pricesel__item { flex: none; }
+.advprice { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+/* Helper (4346:44872): pl spacing/l 20, Caption 11/Regular text/base/tertiary */
+.advhelper {
+  padding-left: 20px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: .055px;
+  color: var(--text-base-tertiary);
+}
+/* Поле цены (Slider&Input, 4346:44861): px spacing/s 12, между подписью,
+   режимом и значением 4. Режим и значение — Right label на opacity/base/24,
+   radius/s 8, p 2: режим — иконка 24, значение — px 4, единица тоном тише. */
+.sinput.is-price { gap: 4px; padding: 8px 12px; }
+.sinput.is-price .sinput__label { flex: 1 1 auto; }
+.sinput.is-price .sinput__input { right: 12px; width: 40%; }
+.sinput__unit { color: var(--text-base-tertiary); }
+.sinput__mode {
+  position: relative;
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--alpha-base-24);
+  color: var(--icon-base-default);
+  transition: opacity var(--scrub-fade) ease-out;
+}
+.sinput__mode:active { background: var(--alpha-base-32); }
+.sinput__mode svg { width: 24px; height: 24px; pointer-events: none; }
+.sinput.is-scrubbing .sinput__mode,
+.sinput.is-editing .sinput__mode { opacity: 0; }
+.sinput.is-returning .sinput__mode { transition: opacity 160ms ease-out calc(var(--fine-dur) - 160ms); }
+/* без диапазона: заливки и ручки нет — только в режиме точности ручка под
+   пальцем */
+.sinput.is-free .sinput__fill { visibility: hidden; }
+.sinput.is-free.is-scrubbing .sinput__fill { visibility: visible; }
+.sinput.is-free { cursor: ew-resize; }
+
+/* Срок и оповещение (List, 4346:44874): bg/base/default, radius/l 16.
+   Cell → Base 48: pl 4 + обёртка pl 12 pr 8; подпись Body 15/Regular
+   text/base/default, py 13. «Начало» и «Конец» — две Text.Input XS: p 8,
+   через 8, ❖/input/bg/default, radius 10, px 8, py 4 + 4, Caption 12;
+   под ними Divider 0,5 border/base/default от 12 до края. «Оповещение» —
+   значение Body 15 text/base/secondary (pr 8) и chevron.up-down 24
+   icon/base/tertiary. «Начало» и «Конец» открывают поповеры даты и
+   времени (src/term-picker.js), «Оповещение» на касания пока не отвечает. */
+.advlist {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+}
+.advlist__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-left: 4px;
+  padding: 0 8px 0 12px;
+}
+.advlist__cell:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 0;
+  bottom: 0;
+  height: .5px;
+  background: var(--border-base-default);
+}
+.advlist__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 13px 8px 13px 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+.advlist__inputs { flex: none; display: flex; gap: 8px; padding: 8px; }
+.advlist__input {
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--alpha-base-16);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+.advlist__value {
+  flex: none;
+  padding: 11px 8px 11px 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-secondary);
+}
+.advlist__cell > svg { flex: none; width: 24px; height: 24px; color: var(--icon-base-tertiary); }
+
+/* Комментарий — Text.Input L ghost (530:50294; Input States, 4349:45080):
+   56, pl 16, pr 12, py 8 + у текста py 8, radius/input 10, без фона и
+   рамки и в фокусе. Body 16/Regular ❖/input/text/default, подсказка
+   ❖/input/placeholder/default, курсор ❖/input/cursor/blinker.
+   Класс — не «advtext»: его прячут блокировщики рекламы (EasyList). */
+.alertnote {
+  width: 100%;
+  height: 56px;
+  padding: 16px 12px 16px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  caret-color: var(--text-brand-default);
+  outline: none;
+}
+.alertnote::placeholder { color: var(--text-base-tertiary); opacity: 1; }
+/* касание ловит обёртка (src/alert-form.js): фокус — из click без прокрутки
+   экрана; в фокусе поле снова принимает касания — курсор и выделение */
+.alertnote-wrap { cursor: text; }
+.alertnote { display: block; pointer-events: none; }
+.alertnote.is-editing { pointer-events: auto; }
+
+/* Тег комментария над тулбаром (Frame 2608545): по центру, в 8 над верхним
+   краем тулбара — и шторки, он едет с ней. bg/inverse/default, радиус 6,
+   px 6, py 2, Caption 11/Regular text/inverse/default, длинный — с
+   многоточием. */
+.alerttag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  max-width: calc(100% - 40px);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--bg-inverse-default);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: .055px;
+  color: var(--text-inverse-default);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.alerttag[hidden],
+.charttb:not([data-mode="alert"]) .alerttag { display: none; }
+/* шторка на всю высоту — над ней только статус-бар, тегу места нет */
+.charttb.is-max .alerttag { visibility: hidden; }
+
+/* Footer (Bottom Bar, 3848:10182 / 3848:10072): Action bar 48, px
+   spacing/2xl 28: слева удаление, справа сброс, копия, избранное — в
+   плашках bg/base/default, радиус rounded, px 4, gap 4. Фон — .barfade:
+   в mid под кнопками заливка, Fade 96 начинается от их верхнего края; в
+   max — стандартный футер, Fade кончается у нижнего края кнопок, ниже
+   содержимое срезано. */
+.advfoot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--home-h);
+  z-index: 2;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 28px;
+  pointer-events: none;
+}
+.advfoot > * { opacity: calc(var(--adv-p, 0) * 2 - 1); }
+.charttb.is-sheet .advfoot { display: flex; }
+/* нажимаются только плашки: фейд под ними тапы пропускает к содержимому */
+.charttb.is-expanded .advfoot__group { pointer-events: auto; }
+/* корзину рисует панель быстрых настроек (она над футером), здесь — только
+   её плашка: проявляется вместе с правой */
+/* первый в футере — слой .barfade, поэтому группы считаем по типу (div) */
+.charttb[data-variant="b"] .advfoot__group:first-of-type > .tbb__btn { visibility: hidden; }
+/* у алерта в Action bar корзина и справа «+» — новый алерт (Mobile /
+   AlertPanel, 5582:264836); у индикатора «+» нет */
+.charttb[data-mode="alert"] .advfoot__group:not(:first-of-type):not(.is-add) { display: none; }
+.charttb:not([data-mode="alert"]) .advfoot__group.is-add { display: none; }
+/* Button M Primary: ❖/button/bg/primary/default (= bg/brand/default),
+   метка ❖/button/label/primary (= text/onbrand/default), 48 в плашке */
+.advfoot .tbb__btn.is-primary { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+/* кнопка по DS квадратная (radius/buttonM 10), но в макете она в плашке со
+   скруглением 1000 и clip content — поэтому круглая */
+.advfoot__group.is-add { overflow: hidden; }
+.advfoot .tbb__btn.is-primary:active { background: var(--bg-brand-hover); }
+/* новый алерт, пока цену не ввели: поле пустое (src/alert-form.js, is-draft) */
+.advrow.is-draft .sinput:not(.is-editing) .sinput__value { visibility: hidden; }
+.advfoot__group {
+  display: flex;
+  gap: 4px;
+  border-radius: 1000px;
+  background: var(--bg-base-default);
+}
+.advfoot__group:has(> :nth-child(2)) { padding: 0 4px; }
+/* Fade (2:5792): 96, прозрачный → bg/base/tertiary, ниже — заливка до низа
+   экрана. Стандартный футер: фейд кончается у нижнего края кнопок, под ним
+   содержимое срезано (в iOS — до полосы Home Indicator). */
+.barfade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -48px;
+  bottom: calc(-1 * var(--home-h));
+  z-index: -1;
+  background: linear-gradient(180deg, transparent, var(--bg-base-tertiary) 96px);
+  pointer-events: none;
+}
+/* Настройки в mid (Figma «Footer fade», 4538:40445): заливка от верхнего
+   края кнопок, над ними фейд 64 — короче стандартного, меньше закрывает
+   содержимое. В max — стандартный вид: фейд 96 кончается у нижнего края
+   кнопок, слой уходит на их высоту вниз. Длина фейда (--fade) меняется
+   вместе со сдвигом — @property, чтобы переход шёл плавно. */
+@property --fade { syntax: '<length>'; inherits: false; initial-value: 96px; }
+.advfoot .barfade {
+  --fade: 64px;
+  top: calc(-1 * var(--fade));
+  background: linear-gradient(180deg, transparent, var(--bg-base-tertiary) var(--fade));
+  transition: transform 240ms var(--tb-ease), --fade 240ms var(--tb-ease);
+}
+.charttb.is-max .advfoot .barfade { --fade: 96px; transform: translateY(48px); }
+.advfoot .tbb__btn[aria-pressed="true"] { color: var(--icon-brand-default); }
+
+/* Подложка: bg/overlay/default; прозрачность — за высотой шторки между
+   mid и max (в mid подложки не видно, src/adv-sheet.js) */
+.advscrim {
+  position: absolute;
+  inset: 0;
+  z-index: 51;
+  background: var(--bg-overlay-default);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.advscrim.is-active { visibility: visible; pointer-events: auto; }
+
+/* Price select (Figma 1674:146249): 96, p 8, пункты через 8, по центру.
+   Пункт: иконка-плашка 40 (opacity/base/16, радиус 12) над подписью
+   Caption 9; выбранный — плашка 48 с рамкой border/brand/active и
+   кольцом 2 border/brand/focus, подпись text/brand/default. */
+.pricesel {
+  flex: 0 0 96px;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 96px;
+  padding: 8px;
+}
+.pricesel__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 50px;
+  height: 80px;
+  padding: 0;
+}
+.pricesel__item.is-wide { width: 60px; }
+.pricesel__icon {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+}
+.pricesel__icon span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--alpha-base-16);
+  transition: width 120ms ease-out, height 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+.pricesel__icon svg { width: 24px; height: 24px; }
+.pricesel__item[aria-selected="true"] .pricesel__icon span {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border-brand-active);
+  background: var(--bg-base-tertiary);
+  box-shadow: 0 0 0 2px var(--border-brand-focus);
+}
+.pricesel__label {
+  /* как в макете: ширина по самому длинному слову — каждое слово с новой строки */
+  width: min-content;
+  font-size: 9px;
+  line-height: 12px;
+  letter-spacing: .144px;
+  color: var(--text-base-secondary);
+  text-align: center;
+}
+.pricesel__item[aria-selected="true"] .pricesel__label { color: var(--icon-brand-default); }
+.pricesel__label { transition: color 120ms ease-out; }
+
+/* Микроанимации: список выезжает на 4 px и проявляется за 100 мс; отметка
+   ставится на касании, после отпускания — пауза 50 мс, затем список гаснет,
+   а карусель с панелью проявляются обратно (тайминги — в src/app.js,
+   PRICESEL_*). */
+@keyframes pricesel-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes pricesel-out { to { opacity: 0; transform: translateY(4px); } }
+@keyframes tb-fade-in { from { opacity: 0; } }
+.charttb.is-pricesel .pricesel { animation: pricesel-in 100ms ease-out; }
+.charttb.is-pricesel-closing .pricesel { animation: pricesel-out 100ms ease-in forwards; }
+.charttb.is-pricesel-back .slidenav,
+.charttb.is-pricesel-back .tbb { animation: tb-fade-in 110ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .charttb .pricesel, .charttb .slidenav, .charttb .tbb { animation: none !important; }
+}
+
+/* ── Вариант Б (Proto 3): RangeSpan 52 и Order buttons 64 ───────
+   RangeSpan: pt 8, pb 12. Order buttons: pt 8, pb 16 — в установленном
+   приложении к pb добавляется системный инсет вместо блока Home Indicator. */
+html[data-variant="b"] .rangespan { padding: 8px 16px 12px; }
+html[data-variant="b"] .tradepanel { padding: 8px 16px var(--tp-pb-b); }
+
+/* ── Вариант Б: Chart Panel над графиком и полоса OHLC ───────── */
+html[data-variant="b"] .toolbar,
+html:not([data-variant="b"]) .chartpanel { display: none; }
+.chartpanel {
+  position: relative;
+  flex: 0 0 56px;
+  height: 56px;
+  background: var(--bg-base-tertiary);
+}
+.chartpanel__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100%;
+  padding: 8px 12px 8px 16px;
+}
+.chartpanel__group { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* Button secondary: px 12 + текст px 4, py 10, Button/Small */
+.cp-tf {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--alpha-base-24);
+  color: var(--text-base-default);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+}
+/* Toggle button L (Proto 3): p 8, иконка 24, радиус radius/toggleButtonL 10 */
+.cp-btn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);   /* ❖/toggle/label/default */
+}
+.cp-btn svg { width: 24px; height: 24px; }
+.cp-btn:active, .cp-tf:active { background: var(--alpha-base-32); }
+
+/* OHLC (Figma 1608:84096): px 16, py 8; колонки через 20, строки по 16
+   через 4 (py 2); метка 12 ширины, до значения 3; 12 Medium −0.12 */
+.ohlcbar {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 16px;
+  background: var(--bg-base-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: -.12px;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.chartpanel.is-tracking .ohlcbar { display: flex; }
+.chartpanel.is-tracking .chartpanel__tools { visibility: hidden; }
+.ohlcbar__col { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+.ohlcbar__row { display: flex; align-items: center; gap: 3px; padding: 0 2px; }
+.ohlcbar__row i { width: 12px; font-style: normal; color: var(--text-base-secondary); }
+.ohlcbar__row i[data-k="date"] { width: auto; }
+.ohlcbar__row b { font-weight: 500; color: var(--text-base-default); }
+.ohlcbar b.is-up { color: var(--text-positive-default); }
+.ohlcbar b.is-down { color: var(--text-negative-default); }
+.ohlcbar b.is-flat { color: var(--text-base-secondary); }   /* нулевое изменение */
+
+/* ── Палитра Б (Figma 3686:52328) ────────────────────────────
+   Окно из быстрых настроек (StyleSheet, 3707:20700): у низа экрана с
+   отступами 8 — поверх тулбара, bg/base/default, радиус --panel-r (47 на
+   iPhone 16, концентрично углам дисплея), pb spacing/4xl 40. Navbar — как
+   у стандартной шторки (Navbar → Add indicator, 4422:32074): Grabber 12
+   без ручки, ряд 48 с «Линия» Body 16 Semi Bold text/base/default (px 24,
+   py 12, с многоточием), pb 8; ✕ — Dismiss Button .sheet__close (40, p 8,
+   bg/opacity/default, dismiss.ghost.mid 24 icon/base/secondary) в 16 от
+   правого края.
+   В шторке (3707:29318) — во всю ширину поверх содержимого: bg/base/tertiary,
+   pt 16, pb 40, без заголовка. Цвета: px 24, py 8, ячейки во всю ширину
+   ряда (flex 1) × 36, радиус 8, через 4; ниже Slider-Input прозрачности
+   (px 24, py 8). Вариант А из тулбара — прежняя всплывающая палитра. */
+.palette__nav,
+.palette__line { display: none; }
+.charttb .palette.is-window,
+.charttb .palette.is-inline {
+  left: 0;
+  right: 0;
+  width: auto;
+  gap: 0;
+  padding: 0 0 40px;
+  box-shadow: none;
+  transform: translateY(4px);
+  z-index: 6;   /* над содержимым шторки и Action bar */
+}
+.charttb .palette.is-window.is-open,
+.charttb .palette.is-inline.is-open { transform: none; }
+.charttb .palette.is-window {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  border-radius: var(--panel-r, 47px);
+  background: var(--bg-base-default);
+}
+.charttb .palette.is-inline {
+  bottom: auto;
+  padding-top: 16px;
+  border-radius: 0;
+  background: var(--bg-base-tertiary);
+}
+.palette.is-window .palette__nav { display: flex; align-items: center; padding: 12px 56px 8px 24px; }
+.palette__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+}
+.palette.is-window .palette__grid,
+.palette.is-inline .palette__grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: 36px;
+  gap: 4px;
+  width: auto;
+  padding: 8px 24px;
+}
+.palette.is-window .palette__cell,
+.palette.is-inline .palette__cell { width: auto; height: 36px; padding: 0; }
+.palette.is-window .palette__swatch,
+.palette.is-inline .palette__swatch { width: 100%; }
+.palette.is-window .palette__section,
+.palette.is-inline .palette__section { display: none; }
+.palette.is-window .palette__line,
+.palette.is-inline .palette__line { display: block; padding: 8px 24px; }
+/* ── Slider-Input (Figma «Slider-Input v3», 3705:47378) ───────
+   Он же прозрачность в палитре Б — только без ввода с клавиатуры; логика в
+   src/slider-input.js.
+   44: py 8, px spacing/m 16, радиус 12, фон opacity/base/16. Заливка
+   opacity/base/12 до значения, на её правом краю (p 8) ручка
+   border/base/select 3 × 20; на 0 % заливки нет, ручка в 8 от края.
+   Подпись Body 16 Regular text/base/secondary (px 4). Значение (Right
+   label) Body 16 Medium text/base/default, min-w 32, px 4, py 2, по
+   центру; у слайдеров с вводом — на подложке opacity/base/24 (Right label
+   во всех состояниях компонента, SliderInput 4515:40392), radius/s 8:
+   тап по ней открывает клавиатуру.
+   Pressed: ручка 3 × 24 border/base/select-hover, подпись text/base/default.
+   Activated (ввод с клавиатуры): рамка ❖/input/border/active и кольцо 3
+   ❖/input/border/shade-active, подпись ❖/input/label/active, ручки нет,
+   курсор ❖/input/cursor/blinker. */
+.sinput {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  padding: 8px 16px;
+  touch-action: pan-y;   /* вертикаль — прокрутке шторки */
+  cursor: pointer;
+  outline: none;
+  -webkit-user-select: none;
+          user-select: none;
+  /* после точного режима доезжает на место и к своей ширине; scale —
+     сжатие под пальцем, отпустили или вошли в точный режим — пружинисто
+     назад, как у карточки шаблона (.indcard) */
+  transition: transform var(--fine-dur) var(--fine-ease), left var(--fine-dur) var(--fine-ease),
+    width var(--fine-dur) var(--fine-ease), scale var(--fine-dur) var(--fine-ease);
+}
+/* держат на месте дольше тапа (src/slider-input.js, PRESS_DELAY) — сжатие
+   до .98 за 350 мс (PRESS_DUR; 250 — слишком резко): кончается ровно к режиму точности, сразу за
+   ним — разжатие. У карточки шаблона .96, но полоса во всю ширину — на ней
+   .96 уводило края и подписи на 7 px, заметно глазу */
+.sinput.is-held {
+  scale: .98;
+  transition: transform var(--fine-dur) var(--fine-ease), left var(--fine-dur) var(--fine-ease),
+    width var(--fine-dur) var(--fine-ease), scale 350ms var(--fine-ease);
+}
+.sinput__track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--alpha-base-16);
+  transition: inset 120ms ease-out, background-color var(--scrub-fade) ease-out;
+}
+.sinput__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: max(19px, calc(var(--p, 0) * 100%));
+  padding: 8px;
+  background: var(--alpha-base-12);
+  /* доезжает до значения после точного режима, сброса, тапа; за пальцем —
+     без задержки (ниже, в Pressed) */
+  transition: width 240ms var(--tb-ease);
+}
+.sinput.is-zero .sinput__fill { background: none; }
+.sinput__handle {
+  flex: none;
+  width: 3px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--border-base-select);
+  transition: height 120ms ease-out, background-color 120ms ease-out;
+}
+.sinput__label,
+.sinput__value {
+  position: relative;   /* поверх заливки и ручки */
+  padding: 0 4px;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  white-space: nowrap;
+  transition: color 120ms ease-out, opacity var(--scrub-fade) ease-out;
+}
+.sinput__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-base-secondary); }
+.sinput__value {
+  flex: none;
+  min-width: 32px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-base-default);
+}
+.sinput.has-input .sinput__value { background: var(--alpha-base-24); cursor: text; }
+.sinput.is-pressed .sinput__fill { transition: none; }   /* за пальцем — без задержки */
+.sinput.is-pressed .sinput__handle { height: 24px; background: var(--border-base-select-hover); }
+.sinput.is-pressed .sinput__label { color: var(--text-base-default); }
+
+.sinput__input {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  width: 50%;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  text-align: right;
+  caret-color: var(--text-brand-default);
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.sinput.is-editing { cursor: text; }
+/* рамка поверх заливки: у трека её закрыла бы заливка */
+.sinput.is-editing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--border-brand-active), 0 0 0 3px var(--alpha-brand-16);
+  pointer-events: none;
+}
+.sinput.is-editing .sinput__label { color: var(--text-brand-default); }
+.sinput.is-editing .sinput__handle,
+.sinput.is-editing .sinput__value { opacity: 0; }
+.sinput.is-editing .sinput__input { opacity: 1; pointer-events: auto; }
+
+/* Точный режим (Figma «Slider - Drag» → Fine-tuning, 3686:80668) — обычная
+   протяжка остаётся Pressed в форме. Полоса — во всю ширину экрана с
+   отступами 20 (ставит src/slider-input.js), фон bg/base/default, без
+   заливки: видны линейка — насечки opacity/base/56 1 × 12 каждые 5 шагов
+   (через --tick, 48: RULER_PX × TICK_EVERY в src/slider-input.js), едут навстречу пальцу, под ручкой всегда текущее
+   значение, — ручка 3 × 24 border/base/select-hover под пальцем и значение
+   над ней. Подписей нет — их закрывает палец. */
+/* в режим точности: разжимается и растёт во всю ширину одним движением;
+   по Y (transform) — за пальцем, без задержки */
+/* Поднятая полоса — на своём слое: иначе iOS (WebKit) кладёт поверх неё
+   frozen glass шапки (.header__frozen, backdrop-filter) — плашка со
+   значением обрезалась по нижнему краю шапки (iPhone; в Chromium не видно) */
+.charttb.is-scrubbing,
+.sinput.is-lifted { will-change: transform; }
+.sinput.is-scrubbing {
+  z-index: 10;
+  transition: scale var(--fine-in) var(--fine-ease), left var(--fine-in) var(--fine-ease), width var(--fine-in) var(--fine-ease);
+}
+/* на обратном пути подпись и значение проявляются ко второй половине —
+   иначе значение видно у правого края и оно едет вместе с шириной */
+.sinput.is-returning :is(.sinput__label, .sinput__value) {
+  transition: color 120ms ease-out, opacity 160ms ease-out calc(var(--fine-dur) - 160ms);
+}
+.sinput.is-scrubbing .sinput__track { background: var(--bg-base-default); }
+.sinput.is-scrubbing .sinput__fill { background: none; transition: none; }
+.sinput.is-scrubbing .sinput__handle { height: 24px; background: var(--border-base-select-hover); }
+.sinput.is-scrubbing .sinput__label,
+.sinput.is-scrubbing .sinput__value { opacity: 0; }
+.sinput__track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--alpha-base-56) 1px, transparent 1px)
+    calc(var(--rx, 0px) - .5px) 50% / var(--tick, 50px) 12px repeat-x;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--scrub-fade) ease-out;
+}
+.sinput.is-fine .sinput__track::after { opacity: 1; }
+/* Вход в режим точности, пока полоса разжимается (src/slider-input.js,
+   is-growing, --fine-in): линейка проявляется, насечки из частых (10)
+   расходятся от пальца — шаг и начало узора по одной кривой. Ручка и
+   плашка проявляются под пальцем: ручка вырастает по высоте, плашка — из
+   0,85 от нижнего края. Без сдвига по X: место — в px (--kx) от края
+   полосы, меняется по той же кривой, что и край. После — без переходов:
+   линейка, ручка и плашка идут за пальцем без задержки. */
+.sinput.is-growing .sinput__track::after {
+  transition: opacity var(--fine-in) var(--fine-ease),
+    background-position var(--fine-in) var(--fine-ease), background-size var(--fine-in) var(--fine-ease);
+}
+/* в режиме точности место ручки и плашки — в px от края (--kx, то же, что
+   --p, но не зависит от ширины полосы, пока она растёт) */
+.sinput.is-scrubbing .sinput__fill { width: max(19px, var(--kx)); }
+.sinput.is-scrubbing .sinput__badge {
+  left: clamp(calc(var(--bw, 0px) / 2), calc(var(--kx) - 9.5px), calc(100% - var(--bw, 0px) / 2));
+}
+.sinput.is-growing .sinput__fill { transition: width var(--fine-in) var(--fine-ease); }
+.sinput.is-growing .sinput__badge {
+  transition: opacity var(--fine-in) var(--fine-ease), transform var(--fine-in) var(--fine-ease), left var(--fine-in) var(--fine-ease);
+}
+.sinput.is-growing .sinput__handle {
+  transition: opacity var(--fine-in) var(--fine-ease), scale var(--fine-in) var(--fine-ease),
+    height 120ms ease-out, background-color 120ms ease-out;
+}
+/* старт появления — первый кадр скраба, до is-fine */
+.sinput.is-scrubbing:not(.is-fine) .sinput__handle { opacity: 0; scale: 1 .4; }
+.sinput.is-scrubbing:not(.is-fine) .sinput__badge { transform: translateX(-50%) scale(.85); }
+/* Left label в 20 над ручкой: bg/inverse/default, радиус 12, px 16, py 10,
+   H5/Medium 18/24 text/inverse/default. У краёв упирается в края полосы,
+   а не уходит за экран: --bw — ширина бейджа, её пишет slider-input.js. */
+.sinput__badge {
+  position: absolute;
+  left: clamp(calc(var(--bw, 0px) / 2), calc(var(--p, 0) * 100% - 9.5px), calc(100% - var(--bw, 0px) / 2));   /* над ручкой: p 8 + половина ручки */
+  bottom: calc(100% + 20px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--bg-inverse-default);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.216px;
+  color: var(--text-inverse-default);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;   /* появление — от нижнего края, к ручке */
+  transition: opacity var(--scrub-fade) ease-out;
+}
+.sinput.is-fine .sinput__badge { opacity: 1; }
+
+
+/* Скраб прячет всё вокруг полосы: тулбар с палитрой или шторку настроек
+   целиком, с фоном и подложкой, — видно, как меняется линия на графике.
+   Без перехода: пропадает сразу, как полоса начинает разжиматься, и сразу
+   появляется, как отпустили палец. Сама полоса лежит внутри — поэтому
+   прячется не тулбар, а каждый элемент на пути к ней, в котором её нет
+   (:has); filter: opacity(), а не opacity — у панелей и подложки своя
+   opacity (за высотой шторки), она не перебивается. is-lifted — полоса вне
+   своего места (скраб и возврат, src/slider-input.js). */
+.charttb { --scrub-fade: 60ms; }
+.charttb.is-scrubbing.is-sheet { background-color: transparent; }
+.charttb.is-scrubbing:not(.is-sheet) { background: transparent; }   /* у тулбара — градиент */
+.charttb.is-scrubbing::before,
+.charttb.is-scrubbing > :not(:has(.sinput.is-lifted)):not(.sinput.is-lifted),
+.charttb.is-scrubbing :has(.sinput.is-lifted) > :not(:has(.sinput.is-lifted)):not(.sinput.is-lifted),
+.advscrim.is-scrubbing {
+  filter: opacity(0);
+  visibility: hidden;
+  transition: none;
+}
+/* окно и палитра в шторке (.charttb .palette.is-window / .is-inline) красят
+   фон сильнее — без .charttb здесь фон окна оставался под полосой */
+.palette.is-scrubbing,
+.charttb .palette.is-scrubbing { background-color: transparent; box-shadow: none; }
+/* Поднятая полоса — fixed от тулбара, но iOS всё равно режет её по
+   прокручиваемому содержимому шторки (в max — по его верху, 62 под краем
+   шторки): полоса и плашка уезжали под эту линию. На время скраба
+   содержимое не режет — его прокрутку src/app.js (onScrub) запоминает и
+   возвращает, overflow: visible её сбрасывает. */
+.charttb.is-scrubbing .advbody:has(.sinput.is-lifted) { overflow: visible; }
+
+/* --home-h — высота полосы Home Indicator: 34 в браузере на компьютере,
+   safe-area на телефоне (в установленном приложении на Android ещё + 8).
+   По ней же отступает контент, который уходит под полосу (шторка
+   «Добавить индикатор»). */
+.screen { --home-h: 34px; }
+.screen.is-device { --home-h: env(safe-area-inset-bottom, 0px); }
+.charttb__home {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: var(--home-h);
+  padding-bottom: 8px;
+}
+.charttb__home span { width: 135px; height: 5px; border-radius: 100px; background: var(--text-base-default); }
+.screen.is-device .charttb__home { padding: 0; }
+/* Установленное приложение на Android: safe-area снизу нулевая, кнопки
+   оказываются вплотную к панели навигации — добавляем 8 dp и под кнопками
+   заявки, и под тулбаром выделения (чтобы он по-прежнему их закрывал). */
+.screen.is-standalone.is-android {
+  --android-pb: 8px;
+  --tp-pb: calc(20px + var(--android-pb) + env(safe-area-inset-bottom, 0px));
+  --tp-pb-b: calc(16px + var(--android-pb) + env(safe-area-inset-bottom, 0px));
+}
+.screen.is-standalone.is-android { --home-h: calc(var(--android-pb) + env(safe-area-inset-bottom, 0px)); }
+/* Android: боковые отступы панели тулбара 16 вместо spacing/2xl 28 (iOS);
+   у Action bar настроек те же — корзина в них стоит на одном месте */
+.screen.is-android .tbb,
+.screen.is-android .advfoot { padding-left: 16px; padding-right: 16px; }
+.screen.is-device .charttb__home span { display: none; }
+
+/* режим клавиатуры (сейчас отключён флагом ALERT_KEYBOARD) */
+.charttb.is-keyboard .tb-toggle#tbToggle,
+.charttb.is-keyboard .tb-delete { display: none; }
+.charttb.is-keyboard .tb-done { display: flex; }
+
+@media (prefers-reduced-motion: reduce) {
+  .charttb, .rangespan, .tradepanel { transition-duration: 1ms !important; }
+}
+
+/* ── Тост ──────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translate(-50%, 8px);
+  padding: 10px 16px;
+  border-radius: var(--radius-m);
+  background: var(--bg-glass-default);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--text-base-default);
+  font-size: 14px;
+  line-height: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms linear, transform 140ms var(--ease-out-quick);
+  z-index: 40;
+}
+.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble, .toast { transition-duration: 1ms !important; }
+}
+
+/* ── Шторки: Menu.TimeFrame.Mobile (Figma 2143:22113), Menu.Type.Mobile
+   (2143:22563). Подложка bg/overlay/default, панель bg/base/tertiary с
+   радиусом 36 сверху (Navbar, 3848:10364); выезжает снизу кривой тулбара. */
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear var(--tb-out);
+}
+.sheet.is-open { visibility: visible; pointer-events: auto; transition: visibility 0s; }
+.sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-overlay-default);
+  opacity: 0;
+  transition: opacity var(--tb-out) ease-out;
+}
+.sheet.is-open .sheet__scrim { opacity: 1; transition-duration: var(--tb-in); }
+.sheet__panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--sb-h));   /* не выше статус-бара */
+  border-radius: 36px 36px 0 0;
+  background: var(--bg-base-tertiary);
+  overflow: hidden;
+  transform: translateY(100%);
+  transition: transform var(--tb-out) var(--tb-ease);
+}
+.sheet.is-open .sheet__panel { transform: none; transition-duration: var(--tb-in); }
+/* Navbar → Base (3847:99367): 72 — Grabber 12, ряд 48, pb 12; px 16.
+   Ручки grabber в шторках с одной высотой нет, но место под неё остаётся —
+   бар 72 при любом наборе. Заголовок Body 16 Semi Bold по центру (px 40
+   в ряду), кнопки 40 по краям ряда (Dismiss Button: p 8, иконка 24,
+   Navbar 3848:10364) — в 16 от края и от верха. */
+.sheet__nav {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+  padding: 12px 56px;
+}
+.sheet__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+.sheet__close {
+  position: absolute;
+  top: 16px;   /* Grabber 12 + (48 − 40) / 2 */
+  right: 16px;
+  display: flex;
+  padding: 8px;
+  border-radius: 1000px;
+  background: var(--bg-opacity-default);
+  color: var(--icon-base-secondary);   /* dismiss.ghost.mid.24 */
+}
+.sheet__close svg { display: block; width: 24px; height: 24px; }
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* долистанный список не тянет за собой страницу */
+  padding: 0 16px 16px;
+}
+.sheet .charttb__home { flex: none; }
+
+/* Таймфреймы: секции через 8; Cell → Section header — Body 14 Semi Bold
+   text/base/secondary, py 8 + 4; Toggle button 40, по 5 в ряд через 4,
+   радиус radius/toggleButtonL 10, ❖/toggle/bg/fill/primary-default, подпись
+   Body 14 ❖/toggle/label/default; выбранный — primary-pressed. */
+.tfsheet { display: flex; flex-direction: column; gap: 8px; }
+.tfsheet__title {
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+}
+.tfsheet__grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tfsheet__btn {
+  height: 40px;
+  border-radius: 10px;
+  background: var(--alpha-base-16);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+}
+.tfsheet__btn[aria-selected="true"] { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+
+/* Типы: List bg/base/default, радиус radius/l 16; Cell: Select 48 — pl 12,
+   gap 12, слева галочка 24 (text/brand/default), подпись Body 15 Regular,
+   справа иконка 24 icon/base/secondary в p 8; Divider 0.5 border/base/default
+   от подписи до края. Кликабельны пока только Candles и Line. */
+.typelist { border-radius: 16px; background: var(--bg-base-default); overflow: hidden; }
+.typelist__cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding-left: 12px;
+  text-align: left;
+  cursor: default;
+}
+.typelist__cell.is-enabled { cursor: pointer; }
+.typelist__check { flex: none; width: 24px; height: 24px; color: var(--icon-brand-default); visibility: hidden; }
+.typelist__check svg { display: block; }
+.typelist__cell[aria-selected="true"] .typelist__check { visibility: visible; }
+.typelist__wrap {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding-right: 8px;
+}
+.typelist__cell:not(:last-child) .typelist__wrap { box-shadow: inset 0 -.5px 0 var(--border-base-default); }
+.typelist__label {
+  flex: 1 1 auto;
+  padding-right: 8px;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.typelist__cell[aria-selected="true"] .typelist__label { color: var(--text-brand-default); }
+.typelist__icon { flex: none; display: flex; padding: 8px; color: var(--icon-base-secondary); }
+.typelist__icon svg { display: block; width: 24px; height: 24px; }
+
+/* ── Индикаторы: «Добавить индикатор» (Figma Indicator.Select.Mobile,
+   2198:10958 и 2188:67440) и «Индикаторы» (Manager Indicator, 2154:36141) ── */
+.sheet--full .sheet__panel { height: calc(100% - var(--sb-h)); }
+/* На телефоне мока статус-бара нет, а вьюпорт начинается под системным
+   статус-баром (status-bar-style не задан, инсет сверху 0) — 54 макета
+   здесь лишние, и шторка не доходила до навбара. Поднимаем вплотную к
+   статус-бару, как в макете; инсет — на случай, если вьюпорт его включает. */
+.screen.is-device .sheet__panel { max-height: calc(100% - env(safe-area-inset-top, 0px)); }
+.screen.is-device .sheet--full .sheet__panel { height: calc(100% - env(safe-area-inset-top, 0px)); }
+
+/* Search input: 56, px 16 py 8; поле ❖/input/bg/default радиусом 16, pl 12
+   pr 8, иконка 20, плейсхолдер Body 17 ❖/input/placeholder/default.
+   Справа в режиме поиска — Search / Text Button «Отмена»: pl 12, Body 17
+   text/brand/default (2632:195879). */
+.indsearch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+}
+.sheet__search {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-radius: 16px;
+  background: var(--alpha-base-16);
+  color: var(--text-base-tertiary);
+}
+.sheet__search svg { flex: none; width: 20px; height: 20px; }
+.sheet__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-base-default);
+  -webkit-appearance: none;
+          appearance: none;
+}
+.sheet__search input::placeholder { color: var(--text-base-tertiary); }
+.sheet__search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.sheet__search input { caret-color: var(--text-brand-default); }   /* ❖/input/cursor/blinker — в макете как text/brand/default */
+/* Clear 20, icon/base/tertiary; область нажатия 32 без влияния на раскладку */
+.sheet__search-clear {
+  flex: none;
+  display: flex;
+  margin: -6px;
+  padding: 6px;
+  color: var(--icon-base-tertiary);
+}
+.sheet__search-clear[hidden] { display: none; }
+.sheet__search-clear svg { display: block; }
+.indsearch__cancel {
+  flex: none;
+  max-width: 0;
+  padding: 8px 0;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-brand-default);
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width var(--tb-out) var(--tb-ease), padding var(--tb-out) var(--tb-ease), opacity var(--dur-out) ease-out;
+}
+
+/* Режим поиска: навбар уезжает вверх, поле встаёт на его место; табы
+   схлопываются — поиск идёт по всему каталогу, фильтры остаются */
+.sheet__panel.is-search .indsearch__cancel {
+  max-width: 120px;
+  padding-left: 12px;
+  opacity: 1;
+  transition-duration: var(--tb-in), var(--tb-in), var(--dur-in);
+}
+#addIndSheet .sheet__nav { transition: margin-top var(--tb-out) var(--tb-ease), opacity var(--dur-out) ease-out; }
+/* -64, а не -72: над полем в режиме поиска 8 сверх его py 8 — 16 от края шторки */
+#addIndSheet .sheet__panel.is-search .sheet__nav {
+  margin-top: -64px;
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--tb-in), var(--dur-out);
+}
+
+/* Tabbar → Line: вкладки через 24, py 12, Tab Medium 16; активная —
+   text/base/default и линия 2 border/brand/active; под всеми — линия 2
+   border/base/default. Подписи в одну строку: не влезли — лента
+   прокручивается вбок без полосы; линия-фон едет вместе с вкладками
+   (background-attachment: local), а не стоит на ширину окна. */
+.indtabs {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 24px;
+  max-height: 48px;
+  margin: 8px 16px;          /* Tabbar в обёртке px 16 py 8 (Variant 2, 2688:200297) */
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: linear-gradient(var(--border-base-default), var(--border-base-default)) left bottom / 100% 2px no-repeat local;
+  transition: max-height var(--tb-out) var(--tb-ease), margin var(--tb-out) var(--tb-ease), opacity var(--dur-out) ease-out;
+}
+.sheet__panel.is-search .indtabs {
+  max-height: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  transition-duration: var(--tb-in), var(--tb-in), var(--dur-out);
+}
+.indtabs::-webkit-scrollbar { display: none; }
+.indtabs__tab {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  white-space: nowrap;
+  padding: 12px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.4px;
+  color: var(--text-base-secondary);
+}
+.indtabs__tab.is-active { color: var(--text-base-default); box-shadow: inset 0 -2px 0 var(--border-brand-active); }
+.indtabs__tab[hidden] { display: none; }
+
+.indbody { display: flex; flex-direction: column; gap: 24px; padding-top: 16px; }
+/* клавиатура перекрывает низ — список прокручивается над ней */
+/* список уходит под Home Indicator, а на «Избранном» — и под футер со
+   справкой; долистанный до конца, последней строкой встаёт над ними.
+   Запас — распоркой, а не padding-bottom: iOS Safari не считает нижний
+   padding flex-колонки в прокрутку, и список, лишь чуть зашедший под
+   футер, не прокручивался вовсе. margin-top гасит gap колонки */
+#addIndBody { padding-bottom: 0; }
+#addIndBody::after {
+  content: '';
+  flex: none;
+  height: calc(16px + var(--home-h) + var(--kb, 0px));
+  margin-top: -24px;
+}
+#addIndSheet .sheet__panel.has-help #addIndBody::after { height: calc(16px + 48px + var(--home-h) + var(--kb, 0px)); }
+.indbody > *,
+.mgrbody > * { flex: none; }   /* колонка прокручивается, а не ужимает блоки */
+
+/* Card template (2207:11622): 164 × 128, bg/base/default, радиус radius/l,
+   p 12, через 8; заголовок Body 15 Medium (pl 4), справа кнопка ⋮ 24
+   (opacity/base/16, радиус 8); теги — py 4 без отступа слева, opacity/base/24,
+   радиус 4, Caption 10 text/base/secondary */
+.indcards {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.indcards::-webkit-scrollbar { display: none; }
+.indcard {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 164px;
+  height: 128px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+  text-align: left;
+  /* Pressed: лёгкое сжатие под пальцем, отпустили — пружинисто назад */
+  transition: transform 220ms var(--tb-ease);
+}
+.indcard.is-pressed { transform: scale(.96); transition-duration: 100ms; }
+.indcard {
+  -webkit-touch-callout: none;   /* долгое нажатие — наше меню, не системное */
+  -webkit-user-select: none;
+          user-select: none;
+}
+/* Карточка с открытым меню: bg/base/active, над подложкой */
+.indcard.is-menu { position: relative; z-index: 3; background: var(--bg-base-active); }
+
+/* Контекстное меню (Figma Context menu, 4186:36578) — шаблон, легенда,
+   «Удалить все», тип цены. Меню 248: p spacing/xs 8, обводка 1
+   border/base/default, радиус radius/2xl 24 (Mobile), bg/base/elevated,
+   тень cardMid. Пункт Menu Item (4199:1397): px spacing/s 12, py 8,
+   радиус radius/l 16 (Mobile), слоты через 8 — галочка выбора 24
+   (Selection), иконка 24, текст pl 4: Body 16/24 и Subtitle Caption 12/16
+   через 2, справа Caption Body 14/20 (pt 3 pb 1) text/base/secondary.
+   Состояния: Pressed — opacity/base/40; Disabled — text и icon
+   base/tertiary; Destructive — text/negative (icon/negative/default того же
+   цвета, в токенах проекта его нет).
+   Появление — паттерн Bloom (joshpuckett.me/bloom), как у меню в bottom
+   bar; место и старт считает src/menu.js. Плашка растёт клипом сразу по
+   ширине и высоте — из кнопки (её пилюля --clip / --clip-r, цвет её плашки
+   --bloom-bg, иконка гаснет в размытие 8) или из точки у источника — до
+   меню на пружине visualDuration 0.25, bounce 0.2 — 390 мс; обводка
+   проявляется через 120, тень — отдельным слоем через 140 (под клипом её бы
+   срезало); пункты выходят из размытия 10 и сдвига 8 на той же пружине за
+   330 мс с задержкой 30. Закрытие — без пружины, 200 мс ease-in обратно в
+   источник. Пружина записана в linear() по 41 точке (перелёт 1,5 %). */
+.ctxmenu {
+  touch-action: none;   /* палец ведёт по пунктам (src/menu.js), а не прокручивает */
+  --bloom: linear(0, 0.0187, 0.067, 0.1348, 0.2145, 0.2998, 0.3861, 0.4701, 0.5495, 0.6228, 0.689, 0.7477, 0.7991, 0.8432, 0.8806, 0.9118, 0.9375, 0.9582, 0.9746, 0.9873, 0.997, 1.004, 1.009, 1.0122, 1.0141, 1.015, 1.0151, 1.0147, 1.0138, 1.0127, 1.0115, 1.0101, 1.0088, 1.0076, 1.0064, 1.0053, 1.0044, 1.0035, 1.0028, 1.0022, 1);
+  --bloom-out: 200ms cubic-bezier(.4, 0, 1, 1);
+  position: absolute;
+  width: 248px;
+  border-radius: 24px;
+  visibility: hidden;
+  pointer-events: none;
+  /* тень cardMid: слой не клипуется, только проявляется */
+  box-shadow: 0 10px 20px transparent, 0 2px 6px transparent;
+  transition: box-shadow 120ms ease-out, visibility 0s linear 200ms;
+}
+.ctxmenu.is-open {
+  visibility: visible;
+  pointer-events: auto;
+  box-shadow: 0 10px 20px var(--shadow-2x), 0 2px 6px var(--shadow-2x);
+  transition: box-shadow 200ms ease-out 140ms, visibility 0s;
+}
+.ctxmenu__plate {
+  position: relative;
+  /* p 8 + обводка 1; выступ --ext — кусок кнопки за краем меню (src/menu.js),
+     высота самого меню от него не меняется */
+  margin: calc(-1 * var(--ext-t, 0px)) 0 calc(-1 * var(--ext-b, 0px));
+  padding: calc(9px + var(--ext-t, 0px)) 9px calc(9px + var(--ext-b, 0px));
+  border-radius: 24px;
+  background: var(--bloom-bg, var(--bg-base-elevated));
+  clip-path: inset(var(--clip, 0) round var(--clip-r, 0));
+  will-change: transform;   /* свой слой: клип не перерисовывает экран под меню */
+  transition: clip-path var(--bloom-out), background-color 200ms ease-out;
+}
+.ctxmenu.is-open .ctxmenu__plate {
+  background: var(--bg-base-elevated);
+  clip-path: inset(var(--ext-t, 0px) 0 var(--ext-b, 0px) round 24px);
+  transition: clip-path 390ms var(--bloom), background-color 200ms ease-out;
+}
+.ctxmenu__plate::after {
+  content: '';
+  position: absolute;
+  inset: var(--ext-t, 0px) 0 var(--ext-b, 0px);
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px var(--border-base-default);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+.ctxmenu.is-open .ctxmenu__plate::after { opacity: 1; transition-delay: 120ms; }
+.ctxmenu__list {
+  position: relative;   /* плашка подсветки — внутри, от его верха */
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(var(--bloom-dy, -8px)) scale(.95);
+  transform-origin: var(--bloom-origin, top center);
+  will-change: opacity, filter, transform;
+  transition: opacity var(--bloom-out), filter var(--bloom-out), transform var(--bloom-out);
+}
+.ctxmenu.is-open .ctxmenu__list {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+  transition: opacity 330ms var(--bloom) 30ms, filter 330ms var(--bloom) 30ms, transform 330ms var(--bloom) 30ms;
+}
+.ctxmenu button {
+  position: relative;   /* над плашкой подсветки */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  text-align: left;
+}
+/* Pressed — одна плашка opacity/base/40 под пальцем: встаёт на пункт и
+   скользит за пальцем по меню (src/menu.js). Тайминги — пружины референса
+   (GlassMenuSession: PlateSlide — damping .85, response .13; PlateFade —
+   1, .14): сдвиг 180 мс с мягким хвостом, проявление 140 мс. */
+.ctxmenu__hl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 16px;
+  background: var(--alpha-base-40);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 180ms cubic-bezier(.25, .9, .3, 1), height 180ms cubic-bezier(.25, .9, .3, 1), opacity 140ms ease-out;
+}
+.ctxmenu__hl.is-on { opacity: 1; }
+.ctxmenu__hl.is-instant { transition: opacity 140ms ease-out; }
+.ctxmenu button > span { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 4px; }
+.ctxmenu svg { flex: none; display: block; width: 24px; height: 24px; color: var(--icon-base-default); }
+.menu__sub { font-size: 12px; line-height: 16px; letter-spacing: 0; color: var(--text-base-secondary); }
+.menu__caption { flex: none; padding: 3px 0 1px; font-size: 14px; line-height: 20px; letter-spacing: -.056px; color: var(--text-base-secondary); font-variant-numeric: tabular-nums; }
+.menu__check { flex: none; display: flex; width: 24px; height: 24px; }
+.ctxmenu .is-danger,
+.ctxmenu .is-danger svg { color: var(--text-negative-default); }
+.ctxmenu button:disabled { pointer-events: none; }
+.ctxmenu button:disabled,
+.ctxmenu button:disabled :is(svg, .menu__sub, .menu__caption) { color: var(--text-base-tertiary); }
+/* старт ставится мгновенно (src/menu.js) */
+.ctxmenu.is-instant,
+.ctxmenu.is-instant :is(.ctxmenu__plate, .ctxmenu__list),
+.ctxmenu.is-instant .ctxmenu__plate::after { transition: none !important; }
+/* кнопка, из которой выросло меню, гаснет в размытие 8 (Bloom: trigger) */
+.is-bloom-src { opacity: 0 !important; filter: blur(8px); }
+.is-bloom-src,
+.is-bloom-back { transition: opacity 200ms ease-out, filter 200ms ease-out !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ctxmenu, .ctxmenu__plate, .ctxmenu__plate::after, .ctxmenu__list, .ctxmenu__hl, .is-bloom-src, .is-bloom-back { transition: none !important; }
+}
+.tplscrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgba(26, 26, 31, .5);   /* остальное гаснет на 50 % */
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease-out, visibility 0s linear 160ms;
+}
+.tplmenu { z-index: 4; }
+.sheet__panel.is-menu .tplscrim,
+.legendmenu.is-open .tplscrim { opacity: 1; visibility: visible; transition: opacity 200ms ease-out, visibility 0s; }
+/* Меню легенды индикаторов — то же меню поверх экрана: над тулбаром
+   выделения (30), шторками (50) и шторкой настроек (52) — корзина в её
+   футере открывает «Удалить все»; под снекбаром (60) */
+.legendmenu { position: absolute; inset: 0; z-index: 55; pointer-events: none; }
+.legendmenu.is-open { pointer-events: auto; }
+/* затемнение с окном над легендой — она остаётся яркой, как карточка
+   шаблона в своём меню; тапы ловит прозрачная подложка */
+.legendmenu .tplscrim { background: none; }
+.legendmenu__hole {
+  position: absolute;
+  border-radius: 4px;
+  box-shadow: 0 0 0 200vmax rgba(26, 26, 31, .5);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease-out, visibility 0s linear 160ms;
+}
+.legendmenu.is-open .legendmenu__hole { opacity: 1; visibility: visible; transition: opacity 200ms ease-out, visibility 0s; }
+.indcard__head { display: flex; align-items: center; gap: 4px; padding-left: 4px; }
+.indcard__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.indcard__more { flex: none; display: flex; padding: 4px; border-radius: 8px; background: var(--alpha-base-16); }
+.indcard__more svg { display: block; }
+.indcard__tags { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; padding: 4px 0; overflow: hidden; }
+.indtag {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--alpha-base-24);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: .1px;
+  color: var(--text-base-secondary);
+  white-space: nowrap;
+}
+
+/* Cell → Base 56: pl 4, обёртка pl 12 pr 8; заголовок Body 15, описание
+   Caption 11 text/base/secondary; справа звезда 24 в p 8; Divider 0.5
+   border/base/default от подписи */
+.indlist { border-radius: 16px; background: var(--bg-base-default); overflow: hidden; }
+.indcell {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding-left: 16px;
+  text-align: left;
+}
+.indcell__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  padding: 8px 8px 10px 0;
+}
+.indcell:not(:last-child) .indcell__label,
+.indcell:not(:last-child) .indcell__star { box-shadow: inset 0 -.5px 0 var(--border-base-default); }
+.indcell__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.indcell__title b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.indcell__desc {
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: .055px;
+  color: var(--text-base-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.indcell__star {
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 16px 0 8px;
+  color: var(--icon-base-secondary);
+}
+.indcell__star svg { display: block; width: 24px; height: 24px; }
+.indsection__title {
+  padding: 12px 12px 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+}
+.indempty { padding: 32px 16px; text-align: center; font-size: 15px; line-height: 22px; color: var(--text-base-secondary); }
+
+/* Filters: Toggle button M — py 6 px 8 (+ 4 у текста), радиус 8, Body 14;
+   через 8. Лента листается вбок и уходит вверх вместе со списком; до
+   списка 16 (Filters y 16 → Checkbox list y 64), поэтому −8 к общим 24 */
+.indchips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px -8px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.indchips::-webkit-scrollbar { display: none; }
+.indchip {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--alpha-base-16);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+  white-space: nowrap;
+}
+.indchip.is-active { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+
+/* Лента вкладок: [На графике | каталог] в ряд, видна одна; при уходе
+   вкладки «На графике» лента едет на ширину шторки (src/indicators-ui.js) */
+.indpager { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; touch-action: pan-y; }   /* горизонталь — смахивание вкладок */
+.indpager__track { flex: 1 0 100%; display: flex; min-width: 0; }
+.indpager__track > * { flex: 0 0 100%; min-width: 0; }
+.indpager__track > [hidden] { display: none; }
+.indpane { display: flex; flex-direction: column; }
+/* Home Indicator шторки — поверх контента, список под ним не обрезается */
+#addIndSheet .sheet__panel > .charttb__home { position: absolute; left: 0; bottom: 0; z-index: 2; pointer-events: none; }
+/* Футер «Избранного» (Bottom Bar - One icon, 3848:10114) — ряд тулбара
+   выделения (.tbb: 48, px 28) над Home Indicator поверх списка, фон —
+   стандартный .barfade. Кнопка — в круглой подложке bg/base/default
+   (Right button, radius/rounded) */
+.indfoot {
+  position: absolute;
+  left: 0;
+  bottom: var(--home-h);
+  z-index: 2;
+  pointer-events: none;
+  transition: visibility 0s;
+}
+.indfoot > * { transition: opacity 160ms ease-out; }
+.indfoot.is-off { visibility: hidden; transition: visibility 0s linear 120ms; }
+.indfoot.is-off > * { opacity: 0; transition: opacity 120ms ease-in; }
+.indfoot .tbb__group:last-child { border-radius: 1000px; overflow: hidden; background: var(--bg-base-default); pointer-events: auto; }
+.indpane .sheet__body { flex: 1 1 auto; }
+
+/* ── Вкладка «На графике» — бывший менеджер (Variant 2, 2688:200295):
+   Indicator.Content p 16 через 24 — список, под ним «Отображать индикаторы»;
+   внизу Bottom Fix button: Sheet action bar pt 4 px 16 pb 16, кнопки
+   Button L через 12. */
+.indpane .mgrbody { display: flex; flex-direction: column; gap: 24px; padding: 16px; }
+#mgrFooter { padding-bottom: calc(16px + var(--home-h)); }
+
+/* ── Вариант А: менеджер отдельной шторкой. Заголовок в две строки
+   (Body 15 Semi Bold + Caption 12) */
+.sheet__titles { display: flex; flex-direction: column; align-items: center; }
+.sheet__title.is-s { font-size: 15px; line-height: 22px; letter-spacing: -.09px; }
+.sheet__subtitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-base-secondary);
+}
+.sheet__subtitle i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+#mgrIndSheet .mgrbody { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px; }
+
+.mgrtpl__btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 8px 14px 16px;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-base-default);
+  text-align: left;
+}
+.mgrtpl__btn span { margin-left: auto; display: flex; padding: 0 8px; color: var(--icon-base-secondary); }
+.mgrtpl__btn svg { display: block; width: 24px; height: 24px; }
+.mgrtpl p { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 16px; color: var(--text-base-secondary); }
+.mgrcell:not(.tplcell) .mgrcell__main { cursor: pointer; }
+.mgrcell.is-removing { pointer-events: none; }
+
+/* Cell → Base 52 на bg/base/tertiary: pl 4 + 12, переключатель в px 8 */
+.mgrswitch {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-left: 16px;
+  border-radius: 16px;
+  background: var(--bg-base-tertiary);
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-base-default);
+}
+.mgrswitch span { flex: 1 1 auto; padding: 14px 8px 14px 0; }
+/* Switch (Figma 530:63463, режим mobile): spacing/switch-width 48,
+   spacing/switch-padding 4 → трек 48 × 28, ручка 20. В DS (Switch, размер m)
+   — 40 × 20 и ручка 16: мобильного размера контракт пока не описывает.
+   Цвета и движение — по DS: трек bg-control-inactive / bg-control-active
+   меняется сразу, ручка icon-ondark едет 0.25s с перелётом. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  margin: 0 8px;
+  border-radius: 1000px;
+  background: var(--bg-control-inactive);
+  -webkit-appearance: none;
+          appearance: none;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--icon-ondark);
+  transition: transform 250ms cubic-bezier(.17, 1.01, .34, 1.22);
+}
+.switch:checked { background: var(--bg-control-active); }
+.switch:checked::after { transform: translateX(20px); }
+
+/* Ячейка индикатора (Figma Cell → Base 56, 2527:168222): pl 4; слева кружок
+   цвета линии 20 в иконке 24 (pl 8); обёртка pl 12 pr 8 — название Body 15,
+   параметры Caption 11, справа глаз 24 в p 8; Divider 0.5 border/base/default
+   от названия. Свайп влево открывает Copy (opacity/base/40) и Delete
+   (bg/negative/default) по 56 — иконки icon/onnegative/default */
+.mgrlist { border-radius: 16px; background: var(--bg-base-default); overflow: hidden; }
+.mgrlist:empty { display: none; }
+.mgrcell { position: relative; height: 56px; overflow: hidden; touch-action: pan-y; }
+.mgrcell__acts { position: absolute; top: 0; right: 0; bottom: 0; display: flex; }
+.mgrcell__act { display: flex; align-items: center; justify-content: center; width: 56px; color: var(--icon-ondark); }
+.mgrcell__act svg { display: block; width: 24px; height: 24px; }
+.mgrcell__act.is-copy { background: var(--alpha-base-40); }
+.mgrcell__act.is-delete { background: var(--bg-negative-default); }
+.mgrcell__main {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+  background: var(--bg-base-default);
+  transition: transform 220ms var(--tb-ease);
+}
+.mgrcell.is-dragging .mgrcell__main { transition: none; }
+.mgrcell__wrap {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+}
+.mgrcell:not(:last-child) .mgrcell__wrap::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border-base-default);
+  /* 0.5 px абсолютным блоком у нижнего края браузер не рисует — волосок
+     делаем сжатием линии в 1 px */
+  transform: scaleY(.5);
+  transform-origin: bottom;
+}
+.mgrcell__label { flex: 1 1 auto; min-width: 0; padding: 8px 8px 10px 0; }
+.mgrcell__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.mgrcell__params { display: block; font-size: 11px; line-height: 16px; letter-spacing: .055px; color: var(--text-base-secondary); }
+.mgrcell__dot { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 8px; }
+.mgrcell__dot i { width: 20px; height: 20px; border-radius: 50%; }
+.mgrcell__eye { flex: none; display: flex; padding: 8px; color: var(--icon-base-secondary); }
+.mgrcell__eye svg { display: block; width: 24px; height: 24px; }
+.mgrcell.is-hidden .mgrcell__title,
+.mgrcell.is-hidden .mgrcell__params { opacity: .48; }
+
+/* Bottom Fix button: Fade 24 к bg/base/tertiary, Sheet action bar pt 4 px 16
+   pb 16, Button M primary — радиус 10, py 12 px 16, иконка 24 + Button Medium */
+.sheet__footer { position: relative; flex: none; background: var(--bg-base-tertiary); }
+.sheet__footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 24px;
+  background: linear-gradient(to bottom, rgba(26, 26, 31, 0), var(--bg-base-tertiary));
+  pointer-events: none;
+}
+.sheet__footer { display: flex; flex-direction: column; padding-top: 4px; }
+.sheet__footer .charttb__home { margin-top: 16px; }
+/* Button (Figma 3:30359; design.md v0.11.0, components/button.md): Hover и
+   Pressed меняют только фон, сразу, без анимации. Primary — bg-brand-hover /
+   bg-brand-active, Secondary — alpha.base.32 / alpha.base.56. Hover — только
+   при указателе с наведением, не во время нажатия */
+.sheet__cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg-brand-default);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-onbrand-default);
+}
+.sheet__cta + .sheet__cta { margin-top: 12px; }
+/* Button M secondary: ❖/button/bg/secondary/default, подпись ❖/button/label/secondary */
+.sheet__cta.is-secondary { background: var(--alpha-base-24); color: var(--text-base-default); }
+@media (hover: hover) and (pointer: fine) {
+  .sheet__cta:hover:not(:disabled) { background: var(--bg-brand-hover); }
+  .sheet__cta.is-secondary:hover:not(:disabled) { background: var(--alpha-base-32); }
+}
+.sheet__cta:active:not(:disabled) { background: var(--bg-brand-active); }
+.sheet__cta.is-secondary:active:not(:disabled) { background: var(--alpha-base-56); }
+/* Button L (Variant 2, 2688:201119): py 16 px 24, иконка 24 + текст px 8,
+   радиус radius/buttonL 10 (mobile), Button/Large 17 Semi Bold */
+.sheet__cta.is-l {
+  padding: 16px 32px 16px 24px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.204px;
+}
+.sheet__cta:disabled { opacity: .4; }
+.sheet__cta span { display: flex; margin-right: 8px; }
+.sheet__cta svg { display: block; width: 24px; height: 24px; }
+
+/* Snackbar (Figma 218:29369): bg/inverse/default, радиус radius/l, сообщение
+   px 12 py 4 + p 8, UI/Body 14 text/inverse/default. Встаёт над нижней
+   панелью — bottom считает src/indicators-ui.js */
+.snackbar {
+  position: absolute;
+  left: 50%;
+  bottom: var(--snack-bottom, 120px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 32px);
+  border-radius: 16px;
+  background: var(--bg-inverse-default);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-inverse-default);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+  transition: opacity 160ms ease-in, transform 160ms ease-in, visibility 0s linear 160ms;
+  pointer-events: none;
+}
+.snackbar__msg { flex: 0 1 auto; min-width: 0; padding: 12px 20px; overflow: hidden; text-overflow: ellipsis; }
+/* Right frame p 4 → Button Alternative S: высота 36, px 12 + 4, радиус
+   radius/buttonS 10 (mobile), Button/Small 14 Medium; фон и подпись —
+   ❖/button/bg/alternative и label/alternate, в Dark они равны
+   bg/inverse и text/inverse */
+.snackbar__btn {
+  flex: none;
+  height: 36px;
+  margin: 4px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--bg-inverse-default);
+  font-weight: 500;
+  color: var(--text-inverse-default);
+}
+.snackbar__btn:active { background: var(--alpha-base-16); }
+.snackbar.has-action.is-open { pointer-events: auto; }
+.snackbar.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 200ms ease-out, transform 200ms var(--tb-ease), visibility 0s;
+}
+
+/* ── Создать шаблон / Переименовать (Figma Indicators.NewPreset.Mobile,
+   2598:189746). Navbar: «Отменить» — Text Button L (Body 17
+   text/brand/default), заголовок Body 17 Semi Bold, «Готово» — Body 17
+   Semi Bold справа, появляется при вводе. Клавиатура: шторка остаётся на
+   всю высоту и уходит под неё, а контенту добавляется отступ снизу на высоту
+   клавиатуры (--kb, src/indicators-ui.js). Поднимать саму шторку нельзя —
+   под полупрозрачной панелью подсказок iOS просвечивает то, что под ней. */
+.sheet__textbtn {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 3;
+  height: 44px;
+  padding: 10px 8px;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-brand-default);
+}
+.sheet__textbtn.is-right { left: auto; right: 16px; font-weight: 600; }
+.sheet--kb .sheet__body { padding-bottom: calc(24px + var(--kb, 0px)); }
+/* Empty screen: p 16, через 16 — иконка 80 (opacity/base/16, p 16, иконка 48
+   icon/base/secondary) и Hero Input (pt 24 pb 12 px 28, H1 Semi Bold 40/48) */
+.tplbody { display: flex; flex-direction: column; padding: 0 16px 24px; }
+.tplbody > * { flex: none; }
+.tplhero { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 0; }
+.tplhero__icon {
+  display: flex;
+  padding: 16px;
+  border-radius: 1000px;
+  background: var(--alpha-base-16);
+  color: var(--icon-base-secondary);
+}
+.tplhero__icon svg { display: block; width: 48px; height: 48px; }
+.tplhero__input {
+  width: calc(100% + 32px);
+  margin: 0 -16px;
+  padding: 24px 28px 12px;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 48px;
+  letter-spacing: -.8px;
+  color: var(--text-base-default);
+  caret-color: var(--text-base-default);
+  -webkit-appearance: none;
+          appearance: none;
+}
+/* плейсхолдер — H1 Medium ❖/input/text/disabled (Figma 2574:183220) */
+.tplhero__input::placeholder { color: var(--text-disabled-default); font-weight: 500; }
+/* Indicator.Cell.Preset 56: pl 16; название Body 15 Medium, состав Caption 11;
+   свайп — Переименовать (opacity/base/40) и Удалить (bg/negative/default) */
+.tplcell .mgrcell__main { padding-left: 16px; cursor: pointer; }
+.tplcell .mgrcell__wrap { padding: 0 8px 0 0; }
+.tplcell:not(:last-child) .mgrcell__wrap::after { left: 0; }
+.tplcell .mgrcell__title { font-weight: 500; }
+.tplcell .mgrcell__params { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Alert dialog: 270, bg/base/elevated, радиус 16, тень modalDialog; Content
+   px 16 py 20, через 4 — Body 17 Semi Bold и Caption 12 text/base/secondary;
+   разделители 1 border/base/elevated; кнопки p 12, Button Medium
+   text/brand/default */
+.alertdlg {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .32);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms ease-in, visibility 0s linear 140ms;
+}
+.alertdlg.is-open { opacity: 1; visibility: visible; transition: opacity 180ms ease-out, visibility 0s; }
+.alertdlg__box {
+  width: 270px;
+  border-radius: 16px;
+  background: var(--bg-base-elevated);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 10px 20px rgba(0, 0, 0, .4), 0 25px 50px rgba(0, 0, 0, .4);
+  overflow: hidden;
+  transform: scale(1.06);
+  transition: transform 220ms var(--tb-ease);
+}
+.alertdlg.is-open .alertdlg__box { transform: none; }
+.alertdlg__content { display: flex; flex-direction: column; gap: 4px; padding: 20px 16px; text-align: center; }
+.alertdlg__content p { margin: 0; }
+.alertdlg__title { font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -.17px; color: var(--text-base-default); }
+.alertdlg__text { font-size: 12px; line-height: 16px; color: var(--text-base-secondary); }
+.alertdlg__text:empty { display: none; }
+.alertdlg__actions { display: flex; border-top: 1px solid var(--alpha-base-40); }
+.alertdlg__actions button {
+  flex: 1 1 0;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-brand-default);
+}
+.alertdlg__actions button + button { border-left: 1px solid var(--alpha-base-40); }
+
+/* Pressed у ячеек списков индикаторов (Figma 2574:183220): bg/base/active.
+   Нажатие — сразу, отпускание — плавно */
+.indcell,
+.mgrcell__main { transition: background-color 180ms ease-out; }
+.mgrcell__main { transition: transform 220ms var(--tb-ease), background-color 180ms ease-out; }
+.indcell.is-pressed,
+.mgrcell__main.is-pressed { background-color: var(--bg-base-active); transition-duration: 0ms; }
+.mgrcell.is-dragging .mgrcell__main { transition: none; }
+
+/* ════════════════════════════════════════════════════════════
+   Вариант Б: новые контролы настроек (Figma Cell.Settings, 4739:68090;
+   экраны — Indicator Advanced Settings, 4775:97313; Alert, 4775:104228).
+   Вариант А — прежние (Slider-Input со степперами рядом, палитра).
+   ════════════════════════════════════════════════════════════ */
+
+/* Список: bg/base/default, radius/l 16; ячейки 48, между ними Divider 0,5
+   border/base/default от 16 (pl 4 + обёртка 12) до края — линией сверху
+   у каждой следующей. Точки «изменено» в варианте Б нет. */
+.advlist2 {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+}
+.advrow { position: relative; }
+.advrow + .advrow,
+.advcells.is-list > .advcell + .advcell {
+  background-image: linear-gradient(var(--border-base-default), var(--border-base-default));
+  background-position: 16px 0;
+  background-size: calc(100% - 16px) .5px;
+  background-repeat: no-repeat;
+}
+.advcells.is-list > .advcell.is-changed::after { display: none; }
+/* точный режим: список и строка — предки поднятой полосы, их не прячет
+   общее правило скраба (:has), а фон у них есть — без этого под полосой
+   оставалась подложка всей группы, и полоса казалась выше */
+.charttb.is-scrubbing :is(.advlist2, .advrow):has(.sinput.is-lifted) { background: none; }
+/* тип цены и сигналы — одним списком */
+.advcells.is-list {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg-base-default);
+}
+.advcells.is-list > .advcell { border-radius: 0; }
+/* в Б цвета у Cell → Base наоборот (List 4775:169188): подпись слева
+   text/base/default, значение справа text/base/secondary */
+.advcells.is-list .advcell__label { color: var(--text-base-default); }
+.advcells.is-list .advcell__value { color: var(--text-base-secondary); }
+
+/* ── Indicator.Settings (src/slider-input.js, cell) ──────────
+   48: pl 4 + обёртка pl 12 / pr 8; подпись Body 15 text/base/default
+   (py 13, pr 8); справа степпер 40 (Button S: p 10, иконка 20
+   ❖/button/label/ghost), поле Text.Input M 56 × 48 (px 4, py 6 + 8, Body 15
+   по центру, ❖/input/text; у цены алерта — по содержимому), степпер 40,
+   без зазоров (группа 4739:68026; было XS / S через 4 — мелко для пальца).
+   Pressed / Drag: степперы гаснут, на их месте шкала — три насечки 2 × 10
+   icon/base/tertiary через 8, к краю тише (0,2 · 0,5 · 1), группа 40,
+   opacity 0,6; насечки едут за пальцем. Focused — только курсор.
+   Slider (longpress) — общий точный режим, полоса 48. */
+.sinput.is-cell {
+  height: 48px;
+  padding: 0 8px 0 16px;
+  gap: 0;
+  justify-content: flex-start;
+}
+.sinput.is-cell .sinput__track { background: none; border-radius: 0; }
+.sinput.is-cell .sinput__fill { visibility: hidden; }
+.sinput.is-cell.is-scrubbing .sinput__fill { visibility: visible; }
+.sinput.is-cell .sinput__label {
+  flex: 1 1 auto;
+  padding: 13px 8px 13px 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.sinput__ctl {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: opacity var(--scrub-fade) ease-out;
+}
+.sinput__side { position: relative; flex: none; width: 40px; height: 40px; }
+.sinput__step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);
+  transition: opacity 120ms ease-out;
+  -webkit-user-select: none;
+          user-select: none;
+  -webkit-touch-callout: none;
+}
+.sinput__step:active { background: var(--alpha-base-16); }
+.sinput__step svg { width: 20px; height: 20px; pointer-events: none; }
+.sinput__ticks {
+  position: absolute;
+  inset: 0 4px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--icon-base-tertiary) 2px, transparent 2px)
+    var(--tx, 0px) 50% / 10px 10px repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2), #000);
+          mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2), #000);
+  transition: opacity 120ms ease-out;
+}
+.sinput__side.is-right .sinput__ticks {
+  -webkit-mask-image: linear-gradient(270deg, rgba(0, 0, 0, .2), #000);
+          mask-image: linear-gradient(270deg, rgba(0, 0, 0, .2), #000);
+}
+.sinput.is-cell.is-pressed:not(.is-editing) .sinput__step { opacity: 0; }
+.sinput.is-cell.is-pressed:not(.is-editing) .sinput__ticks { opacity: .6; }
+.sinput__field {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+  padding: 6px 4px;
+  border-radius: 10px;
+}
+/* цена алерта — поле по содержимому */
+.sinput.is-fit .sinput__field { width: auto; min-width: 56px; }
+.sinput.is-cell.has-input .sinput__value {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.sinput.is-cell .sinput__unit { color: inherit; }
+/* смещение цены алерта (Б, tone в src/slider-input.js): плюс — зелёный,
+   минус — красный, и значение, и поле ввода, единица — тем же цветом */
+.sinput.is-cell.has-input[data-tone='pos'] :is(.sinput__value, .sinput__input) { color: var(--text-positive-default); }
+.sinput.is-cell.has-input[data-tone='neg'] :is(.sinput__value, .sinput__input) { color: var(--text-negative-default); }
+.sinput.is-cell .sinput__input {
+  inset: 0;
+  width: auto;
+  height: auto;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  text-align: center;
+}
+.sinput.is-cell.is-editing::after { display: none; }
+.sinput.is-cell.is-editing .sinput__label { color: var(--text-base-default); }
+/* левая иконка (режим цены алерта): pl 4 + 8, иконка 24 icon/base/secondary */
+.sinput.is-cell:has(> .sinput__icon) { padding-left: 12px; }
+.sinput__mode.is-circle {
+  padding: 0;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: none;
+  color: var(--icon-base-secondary);
+}
+/* при вводе иконка остаётся: прятать её нужно только в А, где поле ложится
+   поверх кнопки у значения, — в Б она слева и полю не мешает */
+.sinput.is-cell.is-editing .sinput__mode.is-circle { opacity: 1; }
+/* точный режим: полоса bg/base/default радиусом 12, всё содержимое ячейки
+   гаснет; плашка — в 24 над полосой */
+.sinput.is-cell.is-scrubbing .sinput__track { background: var(--bg-base-default); border-radius: 12px; }
+.sinput.is-cell.is-scrubbing :is(.sinput__label, .sinput__ctl, .sinput__icon) { opacity: 0; }
+.sinput.is-cell.is-returning :is(.sinput__label, .sinput__ctl, .sinput__icon) {
+  transition: opacity 160ms ease-out calc(var(--fine-dur) - 160ms);
+}
+/* Возврат на место: подложка полосы остаётся (у ячейки в покое трека не
+   видно — без неё полоса ехала прозрачной, на месте вдруг проступало
+   содержимое) и полоса идёт поверх шторки. Цвет — как у списка
+   (.advlist2), поэтому по приезде стыка нет, когда подложку снимают */
+.sinput.is-cell.is-returning { z-index: 10; }
+.sinput.is-cell.is-returning .sinput__track { background: var(--bg-base-default); border-radius: 12px; }
+/* пока полоса летит назад, её место в списке (заглушка .sinput-ph,
+   src/slider-input.js) — пустота цвета шторки bg/base/tertiary: видно,
+   куда она встанет. В скрабе фон списка снят — заглушки не видно */
+.advrow > .sinput-ph { background: var(--bg-base-tertiary); }
+.sinput.is-cell .sinput__badge { bottom: calc(100% + 24px); }
+
+/* ── Indicator.Style: подпись и иконка стиля (src/icons.js, styleIcon) ──
+   48: pl 4 + обёртка pl 12 pr 8, иконка 24 в p 8; Pressed — bg/base/active */
+.stylecell {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px 0 16px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.stylecell:active { background-color: var(--bg-base-active); }
+.stylecell__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 13px 8px 13px 0;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -.09px;
+  color: var(--text-base-default);
+}
+.stylecell__icon { display: flex; flex: none; padding: 8px; }
+.stylecell__icon svg { width: 24px; height: 24px; }
+
+/* ── Настройки алерта Б (Alert - Setting full, 4790:22777) ──────
+   Блоки через 24; Price select — px 8, py 4; дата и время — Button XS
+   secondary (❖/button/bg/secondary/default, p 8 + текст px 4, radius 10,
+   Medium 12/16) в Badge px 4 py 8 через 8; «Оповестить» отдельным списком,
+   под ним Message: pt 2, px 16, Caption 10/14 text/base/tertiary. */
+.alertform.is-b { gap: 24px; }
+.alertform.is-b .advcond { padding: 4px 8px; }
+.alertform.is-b .advlist__inputs { padding: 8px 4px; }
+.advlist__btn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--alpha-base-24);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: -.024px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+/* Кнопка с открытым поповером — Button XS secondary Pressed
+   (❖/button/bg/secondary/pressed = opacity/base/56); начало в прошлом и
+   конец не позже начала — Button Negative (❖/button/bg/secondary/negative
+   = opacity/negative/16, метка text/negative/default; Cell → Base,
+   5415:26189) */
+.advlist__btn:active,
+.advlist__btn.is-pressed { background: var(--alpha-base-56); }
+.advlist__btn.is-negative { background: var(--alpha-negative-16); color: var(--text-negative-default); }
+.advlist__btn.is-negative.is-pressed { background: var(--alpha-negative-24); }
+.advnotify { display: flex; flex-direction: column; gap: 8px; }
+/* «Оповестить» (Условие подтверждения, 5419:114809): значение со стрелками
+   — Right label (pr 8, py 11, Body 15 text/base/secondary) и Chevron 24.
+   Меню открывает вся ячейка, как .advcell у селекторов индикатора: отступ
+   pl 4 + 12 переносим внутрь, чтобы подсветка нажатия шла от края списка */
+.advlist__cell.is-btn {
+  width: 100%;
+  margin-left: 0;
+  padding-left: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.advlist__cell.is-btn::after { left: 16px; }
+.advlist__cell.is-btn:active { background: var(--alpha-base-16); }
+.advlist__pick {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.advlist__pick > svg { flex: none; width: 24px; height: 24px; color: var(--icon-base-tertiary); }
+.advnotify__msg {
+  padding: 2px 16px 0;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: .1px;
+  color: var(--text-base-tertiary);
+}
+
+/* ── Цифровая клавиатура iOS на компьютере (src/keypad.js; iOS keyboard,
+   5582:265034). 291: поля 6, клавиши в три колонки через 6, ряды 46 / 47 /
+   47 / 46 через 7, внизу полоса с dragger 135 × 5 (bottom 8). Клавиша —
+   Primary BG, радиус 5, тень 0 1 0; цифра SF Pro 25, буквы Bold 10 с
+   трекингом 1,7. Запятая и стирание — без подложки. Выезжает снизу. */
+.keypad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 66;   /* над шторками, окном стилей и поповерами */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 46px 47px 47px 46px;
+  gap: 7px 6px;
+  height: 291px;
+  padding: 6px 6px 0;
+  background: var(--ios-kb-bg);
+  -webkit-backdrop-filter: blur(35px);
+  backdrop-filter: blur(35px);
+  font-family: -apple-system, "SF Pro Text", Inter, sans-serif;
+  color: var(--ios-kb-label);
+  transform: translateY(100%);
+  visibility: hidden;
+  transition: transform 250ms cubic-bezier(.2, .9, .2, 1), visibility 0s linear 250ms;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.keypad.is-open { transform: none; visibility: visible; transition: transform 250ms cubic-bezier(.2, .9, .2, 1); }
+.keypad__key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 5px;
+  background: var(--ios-kb-key);
+  box-shadow: 0 1px 0 var(--ios-kb-shadow);
+  color: inherit;
+}
+.keypad__key.is-down { background: var(--ios-kb-key-down); }
+.keypad__key.is-bare { justify-content: center; background: none; box-shadow: none; }
+.keypad__key.is-bare.is-down { background: var(--ios-kb-key); }
+.keypad__digit { font-size: 25px; line-height: 30px; letter-spacing: -.5px; }
+.keypad__key[data-key="0"] .keypad__digit { margin-top: 7px; }   /* 0 без букв — по центру */
+.keypad__letters { margin-top: -1px; font-size: 10px; font-weight: 700; line-height: 12px; letter-spacing: 1.7px; }
+.keypad__dragger {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 135px;
+  height: 5px;
+  margin-left: -67.5px;
+  border-radius: 5px;
+  background: var(--ios-kb-label);
+}
+
+/* ── Поповеры срока алерта (src/term-picker.js) ────────────────
+   Cal (5414:21583, 5415:24539): под ячейкой, x 16 и w 361 — во всю ширину
+   экрана с полями 16; bg/base/elevated, рамка border/base/default,
+   radius/2xl 24. Календарь — p 16 12, через 8, тень modalDialog (0 2 4
+   shadow/2x, 0 10 20 и 0 25 50 shadow/5x); колесо — p 20, через 16, тень
+   cardMid (0 2 6 и 0 10 20 shadow/2x). Под ними Message: px 16,
+   Caption 12/16 text/base/secondary, «время наступило» — text/warning. */
+.termpop {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  z-index: 59;   /* над шторкой настроек и тулбаром */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-base-default);
+  border-radius: 24px;
+  background: var(--bg-base-elevated);
+  animation: termpop-in var(--dur-in) var(--ease-out-quick);
+}
+@keyframes termpop-in { from { opacity: 0; transform: translateY(-4px); } }
+.termpop.is-date {
+  gap: 8px;
+  padding: 16px 12px;
+  box-shadow: 0 2px 4px var(--shadow-2x), 0 10px 20px var(--shadow-5x), 0 25px 50px var(--shadow-5x);
+}
+.termpop.is-time {
+  gap: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 6px var(--shadow-2x), 0 10px 20px var(--shadow-2x);
+}
+.termpop__msg {
+  padding: 0 16px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text-base-secondary);
+}
+.termpop__msg.is-warn { color: var(--text-warning-default); }
+
+/* Календарь (iOS: Date & Time Picker → Calendar, 5415:23136): pb 8.
+   Шапка — месяц Body 17/Semi Bold text/base/default (pl 16, pt 16, pb 12)
+   с chevron.right.small в рамке 16, стрелки 24 icon/brand/default в блоке
+   64 (pr 8). Дни недели — Semi Bold 13/18 text/base/tertiary в 42 × 18;
+   дни — круги 42, Regular 20/24, трекинг −0,8; ряды px 9. Недоступный
+   день — icon/disabled/default, выбранный — bg/brand/select-active и
+   Semi Bold text/brand/default. */
+.cal { display: flex; flex-direction: column; padding-bottom: 8px; }
+.cal__head { display: flex; align-items: flex-start; justify-content: space-between; }
+.cal__title {
+  display: flex;
+  align-items: center;
+  padding: 16px 0 12px 16px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.17px;
+  color: var(--text-base-default);
+  white-space: nowrap;
+}
+.cal__title svg { flex: none; width: 24px; height: 24px; margin: 0 -4px; color: var(--icon-brand-default); }
+.cal__arrows { display: flex; justify-content: space-between; width: 64px; padding: 16px 8px 12px 0; }
+.cal__arrow { display: flex; color: var(--icon-brand-default); }
+.cal__arrow svg { width: 24px; height: 24px; }
+.cal__arrow:disabled { color: var(--icon-disabled); cursor: default; }
+.cal__row { display: flex; justify-content: space-between; padding: 0 9px; }
+.cal__wd {
+  width: 42px;
+  height: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--text-base-tertiary);
+}
+.cal__day {
+  width: 42px;
+  height: 42px;
+  border-radius: 1000px;
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: -.8px;
+  color: var(--text-base-default);
+}
+.cal__day:disabled { color: var(--icon-disabled); cursor: default; }
+.cal__day.is-empty { visibility: hidden; }
+.cal__day.is-selected { background: var(--bg-brand-select-active); font-weight: 600; color: var(--text-brand-default); }
+
+/* Колесо (→ Wheels, 5415:23070): высота 174, часы, минуты и секунды —
+   столбцы по 67 (центры 11, 78, 145 в контейнере 158), системный шрифт с
+   табличными цифрами, у выбранной строки кегль 22,17; положение, сжатие
+   по высоте и прозрачность строк ставит src/term-picker.js. Под выбранной
+   строкой — полоса 32 во всю ширину, radius 8, opacity/base/32. Столбцы
+   гаснут к краям маской (как .wheelPicker - iOS в макете): от прозрачного
+   у края до полной видимости на трети высоты — вторая строка от центра
+   уже заметно тусклее, третья еле видна. Полоса под маску не попадает. */
+.wheel { position: relative; height: 174px; }
+.wheel__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 8px;
+  background: var(--alpha-base-32);
+}
+.wheel__cols {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 33%, #000 67%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 33%, #000 67%, transparent);
+}
+.wheel__col { position: relative; width: 67px; height: 100%; touch-action: none; cursor: grab; }
+.wheel__item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 28px;
+  margin-top: -14px;
+  font-family: -apple-system, "SF Pro Text", Inter, sans-serif;
+  font-size: 22.17px;
+  line-height: 28px;
+  text-align: center;
+  color: var(--text-base-default);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+/* ── Шторка стилей линии (src/style-sheet.js; StyleSheet, 4785:1817) ──
+   У низа экрана с полями 8: bg/base/elevated, рамка border/base/default,
+   тень cardMid (0 2 6 и 0 10 20 shadow/2x) — как у контекстного меню;
+   сверху радиус 36, как у шторок, снизу — по углам дисплея (--panel-r,
+   в макете 47 под iPhone 16), pb spacing/5xl 48. Навбар — как у шторок
+   (заголовок Body 16 Semi Bold, ✕ 40). Цвета: pt 8, px 12, pb 12, блоки
+   через 12 — наборы (ряд 34, градиент 135°, через 2, у каждого radius/m
+   10) и сетка 10 × 6 по 34, радиус 10;
+   выбранный — рамка 3 bg/dark/default и кольцо 2 bg/base/elevated внутри.
+   Прозрачность: полоса 32 радиусом 16 на шахматке, градиент к цвету линии
+   (до 93 %), ручка 32 с рамкой 3 bg/light/default; рядом поле 56.
+   Толщина и тип — Toggle button Alternative: p 8, иконка 24, через 2,
+   крайние радиусом 10; выбранная — ❖/toggle/bg/fill/alternative-pressed
+   (= bg/inverse/default) и метка ❖/toggle/label/alternative-pressed. */
+.stylesheet {
+  position: absolute;
+  inset: 0;
+  z-index: 58;   /* над шторкой настроек (52) и тулбаром */
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 320ms;
+}
+.stylesheet.is-open { visibility: visible; pointer-events: auto; transition: none; }
+.stylesheet__catch { position: absolute; inset: 0; }
+.stylesheet__panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 48px;
+  border: 1px solid var(--border-base-default);
+  border-radius: 36px 36px var(--panel-r, 47px) var(--panel-r, 47px);
+  background: var(--bg-base-elevated);
+  box-shadow: 0 2px 6px var(--shadow-2x), 0 10px 20px var(--shadow-2x);
+  transform: translateY(calc(100% + 16px));
+  transition: transform 320ms var(--tb-ease);
+  touch-action: none;
+}
+.stylesheet.is-open .stylesheet__panel { transform: none; }
+.stylesheet__panel.is-dragging { transition: none; }
+.stylesheet__nav { position: relative; display: flex; align-items: center; padding: 12px 56px 8px 24px; }
+.stylesheet__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stylesheet__colors { display: flex; flex-direction: column; gap: 12px; padding: 8px 12px 12px; }
+.stylesheet__sets,
+.stylesheet__grid { display: grid; overflow: hidden; border-radius: 10px; grid-auto-rows: 34px; }
+.stylesheet__sets { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+.stylesheet__sets .stylesheet__cell { border-radius: 10px; }
+.stylesheet.has-sets .stylesheet__sets { display: grid; }
+/* заливка (облако Ишимоку): толщины и типа линии нет — только цвет и прозрачность */
+.stylesheet.is-fill .stylesheet__lines { display: none; }
+/* значок (фракталы): толщина — размер значка, типа линии нет */
+.stylesheet.is-mark .stylesheet__toggles.is-types { display: none; }
+.stylesheet__grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.stylesheet__cell { padding: 0; border: 0; }
+.stylesheet__cell[aria-selected="true"] {
+  box-shadow: inset 0 0 0 3px var(--bg-dark-default), inset 0 0 0 5px var(--bg-base-elevated);
+}
+.stylesheet__opacity { display: flex; align-items: center; gap: 16px; }
+.stylesheet__track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 32px;
+  border-radius: 16px;
+  background:
+    linear-gradient(90deg, transparent, var(--sc) 93%),
+    repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 22px 20px;
+  cursor: pointer;
+  touch-action: none;
+}
+.stylesheet__knob {
+  position: absolute;
+  top: 0;
+  left: calc(var(--k, 1) * (100% - 32px));
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--bg-light-default);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.stylesheet__input {
+  flex: none;
+  width: 56px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--alpha-base-16);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-default);
+  text-align: center;
+  caret-color: var(--text-brand-default);
+  outline: none;
+}
+/* ряды толщины и типа — через 16 (5105:46255, было 12), по 12 с боков */
+.stylesheet__lines { display: flex; flex-direction: column; gap: 16px; padding: 0 12px; }
+.stylesheet__toggles { display: flex; gap: 2px; overflow: hidden; border-radius: 10px; }
+/* Line.Button (5103:45958): px 12, py 8, фон opacity/base/24, у выбранной —
+   opacity/base/64; линия icon/base/secondary, у выбранной icon/base/active */
+.stylesheet__toggle {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background: var(--alpha-base-24);
+  color: var(--icon-base-secondary);
+}
+.stylesheet__toggle[aria-checked="true"] { background: var(--alpha-base-64); color: var(--icon-base-active); }
+/* Line.Button / Line (5105:45979): полоски цвета линии в строке высотой 24 */
+.stylesheet__line {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  pointer-events: none;
+}
+.stylesheet__line > i { flex: 1 1 0; min-width: 0; height: 2px; background: currentColor; }
+.stylesheet__line.is-stretch { flex: 1 1 auto; }
+.stylesheet__line.is-stretch > i { height: var(--lw); }
+.stylesheet__line:not(.is-stretch) { width: 48px; flex: none; }
+.stylesheet__line.is-dash-long { gap: 4px; }
+.stylesheet__line.is-dash-short { gap: 6px; }

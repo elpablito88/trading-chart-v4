@@ -1,0 +1,297 @@
+/* Торговля с графика и настройки графика — перенесено из proto v.3
+   (Figma FTD-31941). Токены — те же, что в styles.css. */
+
+/* ── Прокрутка экрана (src/chart-settings.js) ───────────────────
+   Шапка, таббар, панель над графиком, график и периоды — в одной
+   колонке. Пока график стандартной высоты (растягивается на свободное
+   место), прокрутки нет. Выше — колонка скроллится, кнопки заявки
+   остаются внизу. */
+.scroller {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.scroller.is-tall { overflow-y: auto; }
+.scroller > * { flex-shrink: 0; }
+.scroller > .chart { flex: 1 1 auto; }
+.scroller.is-custom > .chart { flex: 0 0 var(--chart-h); }
+.screen.is-nav-off .rangespan { display: none; }
+
+/* ── Торговля в тулбаре выделения (src/trade.js, src/trade-form.js) ── */
+/* быстрые панели — по режиму тулбара */
+.charttb[data-mode="trade"] .tbb:not([data-for="trade"]),
+.charttb:not([data-mode="trade"]) .tbb[data-for="trade"] { display: none; }
+.tbb__btn.is-revert svg { transform: scaleX(-1); }
+.tbb__btn[hidden] { display: none; }
+/* подтвердить — Button M Primary (жёлтая), как «+» у алерта; у новой
+   заявки тоже: она ещё не на бирже, сторона — стрелкой ↑ / ↓ */
+.tbb__btn.is-ok { background: var(--bg-brand-default); color: var(--text-onbrand-default); border-radius: 1000px; }
+button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); background-blend-mode: normal; }
+.tbb__btn.is-ok:disabled { opacity: 1; background: var(--alpha-base-24); color: var(--text-base-tertiary); }
+
+/* футер шторки: корзина и широкая главная кнопка */
+.charttb[data-mode="trade"] .advfoot__group:not(:first-of-type):not(.is-trade) { display: none; }
+.charttb:not([data-mode="trade"]) .advfoot__group.is-trade { display: none; }
+.advfoot__group.is-trade { flex: 1 1 auto; margin-left: 16px; background: none; }
+.tradeok {
+  flex: 1 1 auto;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 1000px;
+  background: var(--bg-brand-default);
+  color: var(--text-onbrand-default);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -.3px;
+  white-space: nowrap;
+  transition: opacity .15s, filter .1s;
+}
+.tradeok:active:not(:disabled) { filter: brightness(.92); }
+.tradeok:disabled { background: var(--bg-base-default); color: var(--text-base-tertiary); cursor: default; }
+
+/* форма: блоки через 24 (как у алерта), подпись под списком */
+.tradeform { gap: 24px; }
+.tradeblock { display: flex; flex-direction: column; gap: 8px; }
+.tradeblock > .advlist2 + .advlist2 { margin-top: 16px; }
+.trademsg { margin: 0; padding: 0 16px; font-size: 12px; line-height: 17px; letter-spacing: -.05px; color: var(--text-base-secondary); }
+.trademsg:empty, .trademsg[hidden] { display: none; }
+.trademsg b { font-weight: 500; color: var(--text-base-default); }
+.trademsg .pos { color: var(--text-positive-default); }
+.trademsg .neg { color: var(--text-negative-default); }
+.advrow[hidden], .advlist__cell[hidden] { display: none; }
+.tradeswitch { cursor: pointer; }
+.tradeswitch .switch { flex: none; margin-right: 4px; }
+.tradeform .advlist__value .pos { color: var(--text-positive-default); }
+.tradeform .advlist__value .neg { color: var(--text-negative-default); }
+.tradeform .advlist__value { white-space: nowrap; }
+/* сторона и тип заявки — сегменты */
+.tradesegs { display: flex; flex-direction: column; gap: 8px; }
+.tradeseg { display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--bg-base-default); }
+.tradeseg__btn {
+  flex: 1 1 0;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.2px;
+  transition: background .15s, color .15s;
+}
+.tradeseg__btn[aria-checked="true"] { background: var(--bg-base-elevated); color: var(--text-base-default); }
+.tradeseg__btn.is-pos[aria-checked="true"] { background: var(--bg-positive-default); color: #fff; }
+.tradeseg__btn.is-neg[aria-checked="true"] { background: var(--bg-negative-default); color: #fff; }
+
+/* слайдер высоты графика (src/chart-settings.js) */
+.tsld { position: relative; height: 40px; margin: 0 2px; cursor: pointer; touch-action: none; outline: none; }
+.tsld__tr, .tsld__fl { position: absolute; left: 0; top: 19px; height: 2px; border-radius: 2px; }
+.tsld__tr { right: 0; background: var(--alpha-base-72); }
+.tsld__fl { background: var(--bg-brand-default); }
+.tsld__kn {
+  position: absolute; top: 8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%;
+  background: var(--bg-brand-default); box-shadow: 0 0 0 2px var(--bg-base-default), 0 2px 6px rgba(0, 0, 0, .35);
+  transition: transform .12s;
+}
+.tsld.is-drag .tsld__kn { transform: scale(1.12); }
+.tsld:focus-visible .tsld__kn { box-shadow: 0 0 0 2px var(--bg-base-default), 0 0 0 4px var(--bg-brand-default); }
+
+/* ── Настройки графика (Chart.Settings.Mobile) ───────────────── */
+.setsheet__reset {
+  position: absolute; left: 12px; top: 20px; height: 32px; padding: 0 6px; border-radius: 8px;
+  color: var(--text-brand-default); font-size: 17px; line-height: 22px; letter-spacing: -.4px;
+}
+.setsheet__reset:disabled { color: var(--text-disabled-default); cursor: default; }
+.settabs { flex: none; display: flex; margin: 0 16px; height: 44px; }
+.settabs button { flex: 1; position: relative; color: var(--text-base-secondary); font-size: 15px; font-weight: 500; line-height: 20px; }
+.settabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--alpha-base-56); }
+.settabs button.is-active { color: var(--text-base-default); }
+.settabs button.is-active::after { height: 2px; background: var(--bg-brand-hover); }
+.setsheet { padding-top: 16px; }
+#setSheet .sheet__panel { height: min(754px, calc(100% - var(--sb-h))); transition: transform var(--tb-out) var(--tb-ease), background .25s; }
+#setSheet.is-open .sheet__panel { transition: transform var(--tb-in) var(--tb-ease), background .25s; }
+.scard { margin-bottom: 16px; border-radius: 16px; background: var(--bg-base-default); transition: opacity .2s; }
+.scard.is-pad { padding: 16px; }
+.sstep { display: flex; align-items: center; gap: 8px; }
+.sstep + .sstep { margin-top: 16px; }
+.sstep__box { flex: 1; height: 48px; padding: 5px 16px; border-radius: 12px; background: var(--bg-base-elevated); display: flex; flex-direction: column; justify-content: center; }
+.sstep__box span { font-size: 11px; line-height: 14px; color: var(--text-base-secondary); }
+.sstep__box b { font-weight: 400; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.sstep button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: 4px; border-radius: 8px; background: var(--bg-base-elevated); color: var(--icon-base-default); }
+.sstep button:active { background: var(--alpha-base-56); }
+.sstep button:disabled { opacity: .35; cursor: default; }
+.shrow { display: flex; justify-content: space-between; align-items: baseline; }
+.shrow span { font-size: 14px; line-height: 20px; color: var(--text-base-secondary); }
+.shrow b { font-weight: 500; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.shrow + .tsld { margin-top: 4px; }
+.sswr { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 16px; border-bottom: .5px solid var(--alpha-base-56); cursor: pointer; }
+.sswr:last-child { border-bottom: 0; }
+.sswr span { font-size: 17px; line-height: 22px; letter-spacing: -.4px; }
+.sswr .switch { flex: none; }
+.sempty { padding: 24px 16px; font-size: 14px; line-height: 20px; color: var(--text-base-secondary); text-align: center; }
+/* пока тянут слайдер высоты, шторка прозрачная — видно, как растёт график */
+#setSheet.is-peek .sheet__scrim { opacity: 0 !important; }
+#setSheet.is-peek .sheet__panel { background: transparent; box-shadow: none; }
+#setSheet.is-peek .scard:not(.is-height),
+#setSheet.is-peek .sheet__nav,
+#setSheet.is-peek .settabs,
+#setSheet.is-peek .charttb__home { opacity: 0; }
+#setSheet.is-peek .scard.is-height { box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+
+/* ── Превью на компьютере: экран iPhone 17 ──────────────────────
+   402 × 874 pt, углы 62, рамка корпуса. На телефоне (.is-device) экран
+   по-прежнему во весь вьюпорт. Окно ниже 874 + поля — экран ниже, но той
+   же ширины: график забирает разницу (масштаб transform сломал бы
+   координаты касаний). */
+@media (min-width: 480px) {
+  body:has(> .screen:not(.is-device)) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0B0B0D;
+  }
+  .screen:not(.is-device) {
+    flex: none;
+    width: 402px;
+    max-width: 402px;
+    height: min(874px, calc(100dvh - 32px));
+    margin: 0;
+    border-radius: 62px;
+    box-shadow: 0 0 0 10px #050506, 0 0 0 12px #3B3B42, 0 0 0 13px #1A1A1E, 0 40px 90px rgba(0, 0, 0, .55);
+  }
+  /* Dynamic Island: 126 × 37, сверху 11 */
+  .screen:not(.is-device) .status-bar::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 11px;
+    width: 126px;
+    height: 37px;
+    margin-left: -63px;
+    border-radius: 20px;
+    background: #000;
+    z-index: 0;
+  }
+  .screen:not(.is-device) .status-bar__logo { z-index: 1; }
+  /* тулбар выделения со шторкой и тост — fixed от окна браузера: в превью
+     прижимаем их к экрану телефона, а не к низу окна */
+  .screen:not(.is-device) .charttb { position: absolute; max-width: none; }
+  .screen:not(.is-device) .toast { position: absolute; }
+}
+
+/* ── Полноэкранный график (Figma Proto 5, «Full screen») ──────
+   Сверху — тикер и OHLC (16 по бокам, ряды 16 через 4, 12 Medium);
+   панель инструментов — под графиком, над периодами. */
+.fshead { display: none; padding: 8px 16px 12px; }
+.screen.is-fs .fshead { display: block; }
+.screen.is-fs :is(.header__frozen .navbar, .quote, .tabbar, .tradepanel, .header__glow) { display: none; }
+.screen.is-fs .chartpanel { order: 2; }
+.screen.is-fs .rangespan { order: 3; margin-bottom: var(--home-h); }
+.screen.is-fs .chart { order: 1; }
+.screen.is-fs .header, .screen.is-fs .fshead { order: 0; }
+.fshead__ticker {
+  display: flex; align-items: center; gap: 6px; height: 20px; margin-bottom: 10px;
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-base-secondary);
+}
+.fshead__ticker b { font-weight: 600; color: var(--text-base-default); }
+.fshead__sym, .fshead__sym svg { width: 16px; height: 16px; display: block; }
+.fshead__live {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--alpha-base-8, rgba(255,255,255,.08));
+  position: relative;
+}
+.fshead__live::after {
+  content: ""; position: absolute; left: 4px; top: 3px;
+  border-left: 5px solid var(--text-positive-default); border-top: 3px solid transparent; border-bottom: 3px solid transparent;
+}
+.fshead__ohlc.ohlcbar { position: static; display: flex; padding: 0; background: none; gap: 24px; font-size: 13px; }
+/* шторка выделения в полноэкранном режиме закрывает и панель инструментов */
+.screen.is-fs .chartpanel { transition: opacity var(--tb-panels-in) ease-out var(--tb-panels-delay); }
+.screen.is-fs.is-selecting .chartpanel { opacity: 0; pointer-events: none; transition: opacity var(--tb-panels-out) ease-in; }
+
+/* ── Вариант v.4 (FTD-31941 «Выставление лимитной заявки») ───── */
+/* карусель заявок: название цветом стороны, цена строкой ниже
+   (Body 15 Medium / Caption 12); у соседей цена — secondary, в
+   раскрытой шторке название текущей — text/base/default */
+.slidenav__item.has-sub { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 2px; }
+.charttb[data-variant="b"] .slidenav__item.has-sub { line-height: 1; }
+.slidenav__t { font-size: 15px; line-height: 20px; letter-spacing: -.33px; }
+.slidenav__s { font-size: 12px; line-height: 16px; letter-spacing: -.12px; color: var(--text-base-secondary); }
+.slidenav__item.is-current .slidenav__s { color: var(--text-base-default); }
+/* новая (неподтверждённая) заявка — название и цена белые (trade.js, list);
+   выставленные — названием цвета стороны, и в шторке тоже */
+/* шторка новой заявки (Figma 573:121654): вкладки Купить / Продать с
+   подчёркиванием, блоки 16 через 16, подписи — 12/16 text/base/default */
+.tradeform.is-draft { gap: 16px; }
+.tradetabs { display: flex; margin: -8px 0 4px; }
+.tradetabs__btn {
+  flex: 1 1 0; height: 48px; position: relative;
+  font-size: 17px; font-weight: 500; letter-spacing: -.4px; color: var(--text-base-secondary);
+}
+.tradetabs__btn::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px 2px 0 0;
+  background: transparent; transition: background .2s;
+}
+.tradetabs__btn.is-buy[aria-selected="true"]  { color: var(--text-positive-default); }
+.tradetabs__btn.is-sell[aria-selected="true"] { color: var(--text-negative-default); }
+.tradetabs__btn.is-buy[aria-selected="true"]::after  { background: var(--bg-positive-default); }
+.tradetabs__btn.is-sell[aria-selected="true"]::after { background: var(--bg-negative-default); }
+.tradeform.is-draft .trademsg { color: var(--text-base-default); line-height: 16px; letter-spacing: -.12px; }
+/* Account.Carousel (Kit.FinamTrade v.1.0.0, Figma 573:129414): во всю
+   ширину шторки, поля spacing/l 20, pt spacing/xs 8; Account.Cell 48 —
+   bg/base/default, radius/l 16, pl 12 pr 16, gap 8, тень cardLow; иконка
+   20, имя и оценка — Body 14 Medium; Slider indicator: py 12, активная 16,
+   остальные 8 через 4 (#4F4F59 · 56 %) */
+.acccar { margin: -16px -20px 0; padding-top: 8px; }
+.acccar__track {
+  display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding: 0 20px; padding: 0 20px 8px;
+  scrollbar-width: none; touch-action: pan-x;
+}
+.acccar__track::-webkit-scrollbar { display: none; }
+.acccell {
+  flex: 0 0 calc(100% - 40px); scroll-snap-align: start; display: flex; align-items: center; gap: 8px;
+  height: 48px; padding: 12px 16px 12px 12px; border-radius: 16px; background: var(--bg-base-default);
+  box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 7px 15px rgba(0,0,0,.06);
+  font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -.056px; color: var(--text-base-default);
+}
+.acccell:last-child { margin-right: 20px; }
+.acccell__ic { width: 20px; height: 20px; flex: none; }
+.acccell__n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+.acccell__b { padding-right: 4px; letter-spacing: -.224px; white-space: nowrap; }
+.acccar__dots { display: flex; justify-content: center; gap: 4px; padding: 4px 0 12px; }
+.acccar__dots i { width: 8px; height: 2px; border-radius: 1px; background: rgba(79,79,89,.56); transition: width .2s, background .2s; }
+.acccar__dots i.is-on { width: 16px; background: #FFBA30; }
+.tbb [data-act="trade-ok"].is-flip { animation: tradeflip .26s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes tradeflip { 0% { transform: scale(.82); } 100% { transform: scale(1); } }
+
+/* Баббл v.4 (Figma 548:64810, 158 × 48): ручка 16, кнопки Toggle 40
+   через 8 — продать (bg/negative/secondary), купить (bg/positive/secondary),
+   алерт; без хвостика, над графиком под строкой OHLC; тянется за ручку */
+.bubble { width: 158px; transform-origin: 50% 0; }
+.bubble__corner { display: none; }
+.bubble__box { gap: 8px; padding: 4px 4px 4px 0; }
+.bubble__grip { display: flex; width: 16px; height: 40px; align-items: center; margin-right: -6px; color: var(--icon-base-secondary, #8E8E99); cursor: grab; touch-action: none; }
+.bubble__btn { width: 40px; height: 40px; padding: 8px; border-radius: 12px; align-items: center; justify-content: center; }
+.bubble__btn svg { width: 24px; height: 24px; }
+.bubble__btn.is-sell { background: var(--bg-negative-secondary); color: var(--text-negative-default); }
+.bubble__btn.is-buy  { background: var(--bg-positive-secondary); color: var(--text-base-default); }
+/* OHLC над графиком (v.4): 11 Medium, метки secondary, значения цветом свечи */
+.ohlcrow {
+  position: absolute; left: 16px; top: 5px; right: 8px; display: flex; align-items: center; gap: 3px;
+  height: 16px; font-size: 11px; font-weight: 500; letter-spacing: -.055px; white-space: nowrap; overflow: hidden;
+  color: var(--text-base-secondary); pointer-events: none;
+}
+.ohlcrow i { font-style: normal; }
+.ohlcrow b { font-weight: 500; margin-right: 6px; }
+.ohlcrow em { font-style: normal; color: var(--text-base-secondary); }
+.ohlcrow .is-up { color: var(--text-positive-default); }
+.ohlcrow .is-down { color: var(--text-negative-default); }
+.screen.is-fs .ohlcrow { display: none; }
+.acccar__track { cursor: grab; -webkit-user-select: none; user-select: none; }
+.acccar__track.is-drag { cursor: grabbing; scroll-snap-type: none; }
+.acccell__ic { pointer-events: none; -webkit-user-drag: none; }

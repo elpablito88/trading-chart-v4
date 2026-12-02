@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Торговля с графика v.4</title>
+<!-- interactive-widget=resizes-visual: клавиатура накрывает контент, а не
+     сжимает лейаут. Высоту экрана на время ввода дополнительно фиксируем
+     из JS — иначе Safari всё равно пересчитывает 100dvh. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#1A1A1F">
+<meta name="description" content="Прототип мобильного графика Finam: свечи, перемещение пальцем, перекрестие по long-press и баббл действий.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- apple-mobile-web-app-status-bar-style намеренно НЕ задан. Без него iOS
+     красит полосу статус-бара по theme-color — так же, как Android, то есть
+     обе платформы берут цвет из одного места. Проверено на iPhone 16: стык
+     с фоном приложения почти не виден, тогда как со значением black полоса
+     была чисто чёрной и заметно отбивалась.
+     НЕ ставить black-translucent: тогда iOS отдаёт установленному приложению
+     вьюпорт на высоту статус-бара короче экрана, но прижимает его к верху —
+     снизу остаётся мёртвая полоса, недостижимая из CSS.
+     Значение читается при установке: любые правки здесь проверяются только
+     после удаления и переустановки иконки. -->
+<meta name="apple-mobile-web-app-title" content="FT Chart">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- иконка лаунчера с бейджем DSGN (Figma «App Launcher» 1728:152952), чтобы
+     прототип не путался с боевым приложением; iOS скругляет углы сама -->
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<!-- Inter 3.19 из проекта, а не Google Fonts: там Inter 4, у которого другие
+     табличные цифры и ширины — в макете (Figma) стоит 3.19 -->
+<link rel="preload" href="assets/fonts/Inter-roman.var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="trade.css">
+</head>
+<body>
+
+<div class="screen" id="screen">
+
+  <!-- Прокручиваемая часть экрана: от шапки до периодов. Пока график
+       стандартной высоты, прокрутки нет; выше — экран скроллится, кнопки
+       заявки остаются на месте (src/chart-settings.js) -->
+  <div class="scroller" id="scroller">
+  <!-- ─────────── Header → Symbol profile (168) ─────────── -->
+  <header class="header">
+    <img class="header__glow" src="assets/header-glow.png" alt="" aria-hidden="true">
+
+    <div class="header__frozen">
+      <!-- Navbar → Base (100) -->
+      <div class="navbar-base">
+        <!-- Status Bar (44) -->
+        <div class="status-bar" id="statusBar">
+          <div class="status-bar__time" id="statusClock">9:41</div>
+          <div class="status-bar__logo" data-icon="finam-pill"></div>
+          <div class="status-bar__icons">
+            <span data-icon="cellular"></span>
+            <span data-icon="wifi"></span>
+            <span data-icon="battery"></span>
+          </div>
+        </div>
+
+        <!-- Navbar (56) -->
+        <div class="navbar">
+          <div class="navbar__left">
+            <button class="icon-btn icon-btn--nav" type="button" aria-label="Назад" data-icon="chevron-backward"></button>
+          </div>
+          <div class="navbar__middle">
+            <span class="navbar__title">ГАЗПРОМ ао</span>
+            <!-- Tag: режим торгов. Только отображение, выбор не нужен. -->
+            <span class="navbar__tag">
+              <span class="navbar__tag-text">RUB: TQBR</span>
+              <span class="navbar__tag-icon" data-icon="chevron-down-12"></span>
+            </span>
+          </div>
+          <div class="navbar__right">
+            <!-- алерты инструмента (bell.24): шторка алерта, без алертов — новый -->
+            <button class="icon-btn icon-btn--pad10" type="button" id="headerBell" aria-label="Алерты" data-icon="bell-plus"></button>
+            <button class="icon-btn icon-btn--pad10 is-brand" type="button" aria-label="В избранное" data-icon="star-filled"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quote details (68) -->
+      <div class="quote">
+        <div class="quote__symbol" data-icon="symbol"></div>
+        <div class="quote__last">
+          <div class="quote__price">
+            <span class="tnum" id="qPrice">0,00</span><span class="quote__sign">&thinsp;₽</span>
+          </div>
+          <div class="quote__change" id="qChange">
+            <span class="quote__amount"><span id="qChSign">+</span><span class="tnum" id="qChAbs">0,00</span><span class="quote__cur">&thinsp;₽</span></span>
+            <span class="quote__pct">(<span class="tnum" id="qChPct">0,00</span><span class="quote__pctSign">%</span>)</span>
+          </div>
+        </div>
+        <div class="quote__ohl">
+          <div class="quote__ohl-labels">
+            <span>Откр</span><span>Макс</span><span>Мин</span>
+          </div>
+          <div class="quote__ohl-values">
+            <span class="tnum" id="qOpen">—</span>
+            <span class="tnum" id="qHigh">—</span>
+            <span class="tnum" id="qLow">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─────────── Tabbar (56) ─────────── -->
+  <!-- Полноэкранный график (Figma Proto 5, «Full screen»): вместо шапки —
+       тикер и OHLC последней свечи (под перекрестием — свечи под ним) -->
+  <div class="fshead" id="fsHead">
+    <div class="fshead__ticker"><span class="fshead__sym" data-icon="symbol"></span><b>GAZP</b><span class="fshead__live"></span><span>MOEX</span></div>
+    <div class="fshead__ohlc ohlcbar">
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>O</i><b class="tnum" data-k="o"></b></span>
+        <span class="ohlcbar__row"><i>C</i><b class="tnum" data-k="c"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>H</i><b class="tnum" data-k="h"></b></span>
+        <span class="ohlcbar__row"><i>L</i><b class="tnum" data-k="l"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><b class="tnum" data-k="abs"></b></span>
+        <span class="ohlcbar__row"><b class="tnum" data-k="pct"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>V</i><b class="tnum" data-k="v"></b></span>
+        <span class="ohlcbar__row"><i class="tnum" data-k="date"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabbar" id="tabbar">
+    <div class="tabbar__scroll">
+      <button class="tab" type="button">Обзор</button>
+      <button class="tab is-active" type="button">График</button>
+      <button class="tab" type="button">Стакан</button>
+      <button class="tab" type="button">Торги</button>
+      <button class="tab" type="button">Прогнозы</button>
+      <button class="tab" type="button">История</button>
+      <button class="tab" type="button">Инфо</button>
+      <button class="tab" type="button">Дивиденды</button>
+      <button class="tab" type="button">Эмитент</button>
+      <button class="tab" type="button">Опционы</button>
+      <button class="tab" type="button">О выпуске</button>
+      <button class="tab" type="button">Новости</button>
+    </div>
+  </nav>
+
+  <!-- ─────────── Toolbar.Mobile (56) ─────────── -->
+  <!-- Вариант А: Toolbar.Mobile (Proto 1) -->
+  <div class="toolbar">
+    <button class="tf-btn" type="button" data-tf-btn>H1</button>
+    <button class="tool-btn" type="button" aria-label="Тип графика" data-icon="chart-candle" data-type-btn></button>
+    <button class="tool-btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add"></button>
+    <button class="tool-btn" type="button" aria-label="Паттерны" data-icon="chart-pattern"></button>
+    <button class="tool-btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
+    <button class="tool-btn" type="button" aria-label="Настройки" data-icon="slider-horizontal" data-set-btn></button>
+    <button class="tool-btn" type="button" aria-label="Во весь экран" data-icon="maximize"></button>
+  </div>
+
+  <!-- Вариант Б: Chart Panel (Figma Proto 3, 1722:151969) — 56, pl 16, pr 12,
+       py 8; Toggle button L через 4, справа прибит fullscreen.
+       В режиме перекрестия на её месте — полоса OHLC той же высоты. -->
+  <div class="chartpanel" id="chartPanel">
+    <div class="chartpanel__tools">
+      <div class="chartpanel__group">
+        <button class="cp-tf" type="button" data-tf-btn>H1</button>
+        <button class="cp-btn" type="button" aria-label="Тип графика" data-icon="chart-candle" data-type-btn></button>
+        <button class="cp-btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add"></button>
+        <button class="cp-btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
+        <button class="cp-btn" type="button" aria-label="Добавить" data-icon="plus-circle"></button>
+        <button class="cp-btn" type="button" aria-label="Настройки" data-icon="gear" data-set-btn></button>
+      </div>
+      <button class="cp-btn" type="button" aria-label="Во весь экран" data-icon="maximize" id="fsBtn"></button>
+    </div>
+    <!-- OHLC (Figma 1608:84096): колонки O/C, H/L, изменение, V/дата -->
+    <div class="ohlcbar" id="ohlcBar" aria-live="off">
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>O</i><b class="tnum" data-k="o"></b></span>
+        <span class="ohlcbar__row"><i>C</i><b class="tnum" data-k="c"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>H</i><b class="tnum" data-k="h"></b></span>
+        <span class="ohlcbar__row"><i>L</i><b class="tnum" data-k="l"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><b class="tnum" data-k="abs"></b></span>
+        <span class="ohlcbar__row"><b class="tnum" data-k="pct"></b></span>
+      </div>
+      <div class="ohlcbar__col">
+        <span class="ohlcbar__row"><i>V</i><b class="tnum" data-k="v"></b></span>
+        <span class="ohlcbar__row"><i class="tnum" data-k="date"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────── Chart.Mobile (422) ─────────── -->
+  <div class="chart" id="chart">
+    <canvas class="chart__canvas" id="canvas"></canvas>
+    <!-- OHLC свечи над графиком (FTD-31941 v.4): последняя, под перекрестием — своя -->
+    <div class="ohlcrow tnum" id="ohlcRow" aria-live="off"><i>O</i><b data-k="o"></b><i>H</i><b data-k="h"></b><i>L</i><b data-k="l"></b><i>C</i><b data-k="c"></b><b data-k="pct"></b><i>V</i><em data-k="v"></em></div>
+    <!-- Chart.Easy.ReturnButton (Figma 1924:167026): появляется, когда график
+         увели в прошлое дальше половины ширины, и возвращает к последним свечам -->
+    <button class="chart__return" id="chartReturn" type="button" aria-label="К последним свечам" tabindex="-1">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.96851 6.90207C10.2987 6.60854 10.8044 6.63828 11.0979 6.96851L15.0979 11.4685C15.3674 11.7716 15.3674 12.2284 15.0979 12.5315L11.0979 17.0315C10.8044 17.3617 10.2987 17.3915 9.96851 17.0979C9.63828 16.8044 9.60854 16.2987 9.90207 15.9685L13.4296 12L9.90207 8.03149C9.60854 7.70126 9.63828 7.19561 9.96851 6.90207Z"/></svg>
+    </button>
+    <!-- .Chart.PriceBar, Hover → Bottom.Button.Auto (Kit.Chart 2981:69990):
+         появляется внизу шкалы цен, когда её масштаб меняли пальцем -->
+    <div class="chart__auto" id="chartAuto">
+      <button class="chart__autobtn" type="button" tabindex="-1">Авто</button>
+    </div>
+
+    <div class="watermark" aria-hidden="true">
+      <span class="watermark__flame" data-icon="finam-flame"></span>
+    </div>
+
+    <div class="bubble" id="bubble" aria-hidden="true">
+      <div class="bubble__box">
+        <span class="bubble__grip" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg></span>
+        <button class="bubble__btn is-sell" type="button" aria-label="Продать" data-icon="arrow-down"></button>
+        <button class="bubble__btn is-buy"  type="button" aria-label="Купить"  data-icon="arrow-up"></button>
+        <button class="bubble__btn" type="button" aria-label="Алерт"     data-icon="bell-plus"></button>
+      </div>
+      <span class="bubble__corner" data-icon="bubble-corner"></span>
+    </div>
+  </div>
+
+  <!-- ─────────── Chart.RangeSpan.Mobile (52) ─────────── -->
+  <div class="rangespan">
+    <div class="rangespan__track" id="rangeTrack">
+      <button class="range-btn" type="button" data-range="1D">1D</button>
+      <button class="range-btn" type="button" data-range="5D">5D</button>
+      <button class="range-btn" type="button" data-range="1M">1M</button>
+      <button class="range-btn" type="button" data-range="3M">3M</button>
+      <button class="range-btn" type="button" data-range="6M">6M</button>
+      <button class="range-btn" type="button" data-range="YTD">YTD</button>
+      <button class="range-btn" type="button" data-range="1Y">1Y</button>
+      <button class="range-btn" type="button" data-range="5Y">5Y</button>
+      <button class="range-btn" type="button" data-range="ALL">ALL</button>
+    </div>
+  </div>
+  </div><!-- /.scroller -->
+
+  <!-- ─────────── Order buttons (72) ─────────── -->
+  <div class="tradepanel">
+    <div class="tradepanel__row">
+      <button class="trade-btn is-buy"  type="button">Купить</button>
+      <button class="trade-btn is-sell" type="button">Продать</button>
+    </div>
+    <span class="tradepanel__slider" data-icon="slider-indicator"></span>
+  </div>
+
+  <!-- ─────────── Chart toolbar ─────────── -->
+  <!-- Выезжает снизу при выделении алерта или индикатора и перекрывает
+       RangeSpan и кнопки заявки. Два варианта для сравнения, переключаются
+       в панели диагностики (data-variant):
+         А — Proto 1: карусель 48 + панель 64 + home;
+         Б — Proto 2: grabber 16 + карусель 48 + панель 56 + home.
+       Кнопки обоих вариантов размечены data-act, обработчик один. -->
+  <!-- Подложка расширенных настроек: темнеет вместе с подъёмом шторки -->
+  <div class="advscrim" id="advScrim"></div>
+  <div class="charttb" id="chartToolbar" data-variant="b" aria-hidden="true">
+    <!-- комментарий выделенного алерта над тулбаром (Figma «Alert - Message»,
+         Frame 2608545); текст ставит src/app.js, syncAlertTag -->
+    <div class="alerttag" id="alertTag" hidden></div>
+    <!-- Б: grabber — потянуть вверх к расширенным настройкам (src/adv-sheet.js) -->
+    <div class="charttb__grabber" aria-hidden="true"><span></span></div>
+
+    <!-- лента элементов собирается в src/carousel.js -->
+    <div class="slidenav" id="slideNav"></div>
+
+    <!-- Б: расширенные настройки индикатора (Figma «Indicator Advanced
+         Settings», 3189:121055) — тулбар вырастает в шторку, шапкой остаются
+         grabber и карусель. Поля собирает src/adv-form.js. -->
+    <div class="advbody" id="advBody"></div>
+
+    <div class="charttb__panel">
+      <!-- А: расширенные настройки индикатора — по кнопке, без свайпа -->
+      <button class="tb-toggle" type="button" data-act="settings" aria-label="Настройки индикатора" data-icon="slider-horizontal"></button>
+
+      <!-- алерт -->
+      <div class="charttb__mid" data-for="alert">
+        <div class="tb-input">
+          <button class="tb-step" type="button" id="alertMinus" data-act="minus" aria-label="Уменьшить цену" data-icon="minus-large"></button>
+          <!-- readonly: ввод с клавиатуры пока отключён, см. ALERT_KEYBOARD в src/app.js -->
+          <input class="tb-input__value tnum" id="alertPrice" type="text" inputmode="decimal" readonly
+                 autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Цена алерта">
+          <button class="tb-step" type="button" id="alertPlus" data-act="plus" aria-label="Увеличить цену" data-icon="plus-large"></button>
+        </div>
+      </div>
+
+      <!-- индикатор: тип линии пока не кликабелен; сигналы — вкл./выкл. -->
+      <div class="charttb__mid" data-for="indicator">
+        <button class="tb-color" type="button" id="indColor" data-act="color" aria-label="Цвет линии" aria-expanded="false"><span class="tb-color__corner"></span></button>
+        <button class="tb-btn" type="button" data-act="linetype" aria-label="Тип линии" data-icon="dash-line"></button>
+        <button class="tb-btn is-muted" type="button" data-act="signals" data-signals aria-label="Показать сигналы" aria-pressed="false" data-icon="signal-slash"></button>
+      </div>
+
+      <div class="charttb__right">
+        <button class="tb-toggle" type="button" id="tbToggle" data-act="toggle" aria-label="Пауза"></button>
+        <button class="tb-delete" type="button" id="tbDelete" data-act="delete" aria-label="Удалить" data-icon="trash"></button>
+        <button class="tb-done" type="button" id="alertDone" aria-label="Готово" data-icon="check"></button>
+      </div>
+    </div>
+
+    <!-- Б: Alert / Indicator Panel (Figma Proto 2, 1608:82918 и 1608:84648):
+         48, px 20, py 4; слева удаление, по центру основные действия,
+         справа — условие цены у алерта и цвет у индикатора. -->
+    <div class="tbb" data-for="alert">
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="delete" aria-label="Удалить" data-icon="trash"></button>
+      </div>
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="minus" aria-label="Уменьшить цену" data-icon="minus-large"></button>
+        <button class="tbb__btn" type="button" data-act="toggle" aria-label="Пауза"></button>
+        <button class="tbb__btn" type="button" data-act="plus" aria-label="Увеличить цену" data-icon="plus-large"></button>
+      </div>
+      <div class="tbb__group">
+        <button class="tbb__btn is-color-icon" type="button" data-act="cond" id="condBtn" aria-label="Условие цены"></button>
+      </div>
+    </div>
+    <div class="tbb" data-for="indicator">
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="delete" aria-label="Удалить" data-icon="trash"></button>
+      </div>
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="toggle" aria-label="Скрыть"></button>
+        <button class="tbb__btn" type="button" data-act="signals" data-signals aria-label="Показать сигналы" aria-pressed="false" data-icon="signal-slash"></button>
+        <!-- тип линии: сплошная → длинный пунктир → короткий, по кругу -->
+        <button class="tbb__btn" type="button" data-act="linetype" aria-label="Тип линии" data-icon="dash-line"></button>
+      </div>
+      <div class="tbb__group">
+        <!-- Ic_Color (Figma color.fill.24 и пунктирные варианты): кольцо — тип
+             линии, заливка — цвет, у разноцветных линий градиент; рисует src/app.js -->
+        <button class="tbb__btn" type="button" data-act="color" aria-label="Цвет линии" aria-expanded="false"></button>
+      </div>
+    </div>
+    <!-- Торговля (FTD-31941): слева снять, по центру цена − / вернуть правку /
+         +, справа подтвердить (✓) или у новой заявки выставить (↑ / ↓).
+         Логика — src/app.js (syncTradeBar), модель — src/trade.js -->
+    <div class="tbb" data-for="trade">
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="delete" aria-label="Снять" data-icon="trash"></button>
+      </div>
+      <div class="tbb__group">
+        <button class="tbb__btn" type="button" data-act="minus" aria-label="Уменьшить цену" data-icon="minus-large"></button>
+        <button class="tbb__btn is-revert" type="button" data-act="revert" aria-label="Вернуть как было" data-icon="arrow-clockwise"></button>
+        <button class="tbb__btn" type="button" data-act="plus" aria-label="Увеличить цену" data-icon="plus-large"></button>
+      </div>
+      <div class="tbb__group">
+        <button class="tbb__btn is-ok" type="button" data-act="trade-ok" aria-label="Подтвердить" data-icon="check"></button>
+      </div>
+    </div>
+    <!-- Б: Price select (Figma 1608:83502) — на месте карусели и панели,
+         закрывается выбором. Пункты собираются в src/app.js -->
+    <div class="pricesel" id="priceSelect" role="listbox" aria-label="Условие цены"></div>
+    <!-- Footer настроек (Figma Bottom Bar, 3848:10182 и 3848:10072): Action
+         bar 48, px 28, кнопки в плашках bg/base/default; встаёт на место
+         панели быстрых настроек. Фон — Fade в bg/base/tertiary (.barfade) -->
+    <div class="advfoot">
+      <i class="barfade" aria-hidden="true"></i>
+      <div class="advfoot__group">
+        <button class="tbb__btn" type="button" data-act="delete" aria-label="Удалить" data-icon="trash"></button>
+      </div>
+      <div class="advfoot__group">
+        <button class="tbb__btn" type="button" data-act="reset" aria-label="Сбросить настройки" data-icon="arrow-clockwise"></button>
+        <button class="tbb__btn" type="button" data-act="copy" aria-label="Дублировать" data-icon="copy"></button>
+        <button class="tbb__btn" type="button" data-act="fav" aria-label="В избранное" data-icon="star"></button>
+      </div>
+      <!-- у алерта справа — новый алерт (Mobile / AlertPanel, 5582:264839):
+           Button M Primary, plus.large -->
+      <!-- у торговли справа — широкая главная кнопка: «Подтвердить» или
+           «Купить 10 лот» у новой заявки -->
+      <div class="advfoot__group is-trade">
+        <button class="tradeok" type="button" data-act="trade-ok">Подтвердить</button>
+      </div>
+      <div class="advfoot__group is-add">
+        <button class="tbb__btn is-primary" type="button" data-act="new-alert" aria-label="Новый алерт" data-icon="plus-large"></button>
+      </div>
+    </div>
+    <div class="charttb__pad"></div>
+
+    <div class="charttb__home"><span></span></div>
+
+    <!-- Chart.Palette: цвет и прозрачность линии индикатора (Figma 1080:8773).
+         Сетка цветов собирается в src/app.js из PALETTE. Б: окно из быстрых
+         настроек (StyleSheet, 3707:20700) с заголовком и ✕, в шторке —
+         поверх содержимого (3707:29318), см. openPalette -->
+    <div class="palette" id="palette" aria-hidden="true">
+      <div class="palette__nav">
+        <span class="palette__heading">Линия</span>
+        <button class="sheet__close palette__close" type="button" id="paletteClose" aria-label="Закрыть" data-icon="dismiss"></button>
+      </div>
+      <div class="palette__grid" id="paletteGrid" role="listbox" aria-label="Цвет линии"></div>
+      <div class="palette__section">
+      <div class="palette__title">Прозрачность</div>
+      <div class="palette__opacity">
+        <div class="palette__slider" id="opacitySlider" role="slider" aria-label="Прозрачность"
+             aria-valuemin="0" aria-valuemax="100" tabindex="0">
+          <span class="palette__track"></span>
+          <span class="palette__knob" id="opacityKnob"></span>
+        </div>
+        <span class="palette__value tnum" id="opacityValue">100%</span>
+      </div>
+      </div>
+      <!-- Б: прозрачность — Slider-Input без ввода (src/slider-input.js) -->
+      <div class="palette__line"><div id="opSliderMount" hidden></div></div>
+    </div>
+  </div>
+
+  <!-- ─────────── Настройки графика: Chart.Settings.Mobile (FTD-31941).
+       Содержимое — src/chart-settings.js -->
+  <div class="sheet" id="setSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-label="Настройки графика">
+      <div class="sheet__nav">
+        <button class="setsheet__reset" type="button" data-cs-reset>Сбросить</button>
+        <span class="sheet__title">Настройки</span>
+        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
+      </div>
+      <div class="settabs" role="tablist"><button type="button" role="tab" data-t="set" class="is-active" aria-selected="true">Настройки</button><button type="button" role="tab" data-t="sty" aria-selected="false">Стили</button></div>
+      <div class="sheet__body setsheet" id="setBody"></div>
+      <div class="charttb__home"><span></span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── Шторки: Menu.TimeFrame.Mobile (Figma 2143:22113) и
+       Menu.Type.Mobile (2143:22563). Кнопки и строки собираются в src/app.js -->
+  <div class="sheet" id="tfSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-label="Таймфрейм графика">
+      <div class="sheet__nav">
+        <span class="sheet__title">Таймфрейм графика</span>
+        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
+      </div>
+      <div class="sheet__body tfsheet" id="tfGroups"></div>
+      <div class="charttb__home"><span></span></div>
+    </div>
+  </div>
+  <div class="sheet" id="typeSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-label="Тип графика">
+      <div class="sheet__nav">
+        <span class="sheet__title">Тип графика</span>
+        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
+      </div>
+      <div class="sheet__body"><div class="typelist" id="typeList" role="listbox" aria-label="Тип графика"></div></div>
+      <div class="charttb__home"><span></span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── Индикаторы: Indicator.Select.Mobile (Figma 2198:10958, 2188:67440)
+       и Manager Indicator (2527:168217). Содержимое — src/indicators-ui.js -->
+  <div class="sheet sheet--full" id="addIndSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-label="Индикаторы">
+      <div class="sheet__nav">
+        <span class="sheet__title">Индикаторы</span>
+        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
+      </div>
+      <!-- Search input (Figma 2632:195879): фокус — режим поиска, навбар и табы
+           уходят, справа «Отмена»; крестик очищает поле -->
+      <div class="indsearch">
+        <label class="sheet__search">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <g id="Search icon" opacity="0.56"> <g id="Shape"> <path d="M5.34455 5.43018C5.08801 5.69428 5.1647 6.11463 5.4663 6.32581C5.7679 6.537 6.17955 6.45596 6.45522 6.2119C6.62169 6.06453 6.8055 5.93675 7.00316 5.83165C7.39796 5.62173 7.83682 5.50823 8.28389 5.50043C8.73095 5.49263 9.17351 5.59074 9.57539 5.78675C9.7766 5.88489 9.96476 6.00618 10.1363 6.14765C10.4203 6.38194 10.8345 6.44856 11.1286 6.22698C11.4226 6.0054 11.4846 5.58263 11.219 5.32764C10.9075 5.02859 10.5504 4.77883 10.1599 4.58836C9.56889 4.30011 8.91806 4.15583 8.26062 4.1673C7.60317 4.17878 6.95778 4.34569 6.3772 4.65438C5.99356 4.85837 5.64542 5.12044 5.34455 5.43018Z" fill-rule="evenodd" clip-rule="evenodd" fill="#6F6F7C"/> <path d="M13.6002 12.4216C15.6356 9.80629 15.4513 6.02322 13.0474 3.61929C10.4439 1.01579 6.22278 1.01579 3.61929 3.61929C1.01579 6.22278 1.01579 10.4439 3.61929 13.0474C6.02323 15.4513 9.8063 15.6356 12.4217 13.6002L16.0774 17.2559C16.4029 17.5814 16.9305 17.5814 17.2559 17.2559C17.5814 16.9305 17.5814 16.4028 17.2559 16.0774L13.6002 12.4216ZM12.1046 4.5621C14.1874 6.64489 14.1874 10.0218 12.1046 12.1046C10.0218 14.1874 6.64489 14.1874 4.5621 12.1046C2.4793 10.0218 2.4793 6.64489 4.5621 4.5621C6.64489 2.4793 10.0218 2.4793 12.1046 4.5621Z" fill-rule="evenodd" clip-rule="evenodd" fill="#6F6F7C"/> </g> </g> </svg>
+          <input type="search" id="indSearch" placeholder="Поиск" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+          <button class="sheet__search-clear" type="button" id="indSearchClear" aria-label="Очистить" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M10 18.3333C14.6024 18.3333 18.3333 14.6024 18.3333 10C18.3333 5.39763 14.6024 1.66667 10 1.66667C5.39763 1.66667 1.66667 5.39763 1.66667 10C1.66667 14.6024 5.39763 18.3333 10 18.3333ZM7.97136 7.02856C7.71101 6.7682 7.2889 6.7682 7.02856 7.02856C6.7682 7.2889 6.7682 7.71101 7.02856 7.97136L9.05715 9.99996L7.02856 12.0286C6.7682 12.2889 6.7682 12.711 7.02856 12.9714C7.2889 13.2317 7.71101 13.2317 7.97136 12.9714L9.99996 10.9428L12.0286 12.9714C12.2889 13.2317 12.711 13.2317 12.9714 12.9714C13.2317 12.711 13.2317 12.2889 12.9714 12.0286L10.9428 9.99996L12.9714 7.97136C13.2317 7.71101 13.2317 7.2889 12.9714 7.02856C12.711 6.7682 12.2889 6.7682 12.0286 7.02856L9.99996 9.05715L7.97136 7.02856Z"/></svg></button>
+        </label>
+        <button class="indsearch__cancel" type="button" id="indSearchCancel" tabindex="-1">Отмена</button>
+      </div>
+      <div class="indtabs" role="tablist" data-hscroll>
+        <button class="indtabs__tab" type="button" role="tab" data-tab="chart" id="indTabChart" hidden>На графике</button>
+        <button class="indtabs__tab is-active" type="button" role="tab" data-tab="fav">Избранное</button>
+        <button class="indtabs__tab" type="button" role="tab" data-tab="all">Все индикаторы</button>
+      </div>
+      <!-- Лента вкладок: «На графике» слева от каталога. Опустел график —
+           лента уезжает влево вместе с вкладкой (src/indicators-ui.js) -->
+      <div class="indpager">
+        <div class="indpager__track">
+          <!-- «На графике» — бывший менеджер (Variant 2, 2688:200295) -->
+          <div class="indpane" id="indChartPane" hidden>
+            <div class="sheet__body mgrbody" data-mgr="body">
+              <div class="mgrlist" data-mgr="list"></div>
+              <label class="mgrswitch">
+                <span>Отображать индикаторы</span>
+                <input type="checkbox" class="switch" data-mgr="show" checked>
+              </label>
+            </div>
+            <div class="sheet__footer" id="mgrFooter">
+              <button class="sheet__cta is-l" type="button" data-mgr="template"><span data-icon="folder-arrow-up"></span>Создать шаблон</button>
+              <button class="sheet__cta is-l is-secondary" type="button" data-mgr="clear"><span data-icon="clean"></span>Очистить график</button>
+            </div>
+          </div>
+          <div class="sheet__body indbody" id="addIndBody"></div>
+        </div>
+      </div>
+      <!-- Footer (Figma 2867:76246): тот же Action bar, что у тулбара выделения
+           (2867:76376) — слоты слева, по центру и справа; здесь занят только
+           правый. Прибит к низу на всех вкладках, список прокручивается над ним -->
+      <div class="tbb indfoot">
+        <i class="barfade" aria-hidden="true"></i>
+        <div class="tbb__group"></div>
+        <div class="tbb__group"></div>
+        <div class="tbb__group"><button class="tbb__btn" type="button" id="indHelp" aria-label="Справка" data-icon="question-circle"></button></div>
+      </div>
+      <div class="charttb__home"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Вариант А: менеджер отдельной шторкой (fx при индикаторах на графике) -->
+  <div class="sheet" id="mgrIndSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-label="Индикаторы">
+      <div class="sheet__nav">
+        <span class="sheet__titles">
+          <span class="sheet__title is-s">Индикаторы</span>
+          <span class="sheet__subtitle" data-mgr="subtitle">GAZP<i></i>H1</span>
+        </span>
+        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
+      </div>
+      <div class="sheet__body mgrbody" data-mgr="body">
+        <label class="mgrswitch">
+          <span>Отображать индикаторы</span>
+          <input type="checkbox" class="switch" data-mgr="show" checked>
+        </label>
+        <div class="mgrlist" data-mgr="list"></div>
+        <div class="mgrtpl" data-mgr="tpl">
+          <button class="mgrtpl__btn" type="button" data-mgr="template">Создать шаблон<span data-icon="folder-arrow-up"></span></button>
+          <p>Сохраните текущие индикаторы в шаблон, чтобы применить его на других графиках</p>
+        </div>
+      </div>
+      <div class="sheet__footer">
+        <button class="sheet__cta" type="button" data-mgr="add"><span data-icon="plus-large"></span>Добавить индикатор</button>
+        <button class="sheet__cta is-secondary" type="button" data-mgr="clear">Очистить график</button>
+        <div class="charttb__home"><span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Создать шаблон / Переименовать (Figma Indicators.NewPreset.Mobile, 2598:189746) -->
+  <div class="sheet sheet--full sheet--kb" id="tplSheet" aria-hidden="true">
+    <div class="sheet__scrim" data-sheet-close></div>
+    <div class="sheet__panel" role="dialog" aria-labelledby="tplTitle">
+      <div class="sheet__nav">
+        <button class="sheet__textbtn" type="button" data-sheet-close>Отмена</button>
+        <span class="sheet__title" id="tplTitle">Создать шаблон</span>
+        <button class="sheet__textbtn is-right" type="button" id="tplDone" hidden>Готово</button>
+      </div>
+      <div class="sheet__body tplbody">
+        <div class="tplhero">
+          <span class="tplhero__icon" data-icon="folder-arrow-up"></span>
+          <!-- без «name» в id: по нему iOS предлагает «Автозаполнить контакт» -->
+        <input class="tplhero__input" id="tplCaption" type="text" placeholder="Название" maxlength="40"
+                 autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        </div>
+        <div class="mgrlist tpllist" id="tplList"></div>
+      </div>
+      <div class="charttb__home"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Alert dialog (Figma 2574:183216 / 2574:183217) -->
+  <div class="alertdlg" id="alertDlg">
+    <div class="alertdlg__box" role="alertdialog" aria-modal="true">
+      <div class="alertdlg__content"><p class="alertdlg__title"></p><p class="alertdlg__text"></p></div>
+      <div class="alertdlg__actions"></div>
+    </div>
+  </div>
+
+  <!-- Snackbar (Figma 218:29369): bg/inverse/default, радиус 16 -->
+  <div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>
+
+  <!-- ─────────── Home Indicator (34) ─────────── -->
+  <div class="home-indicator"><span></span></div>
+  <!-- тост — внутри экрана: в превью на компьютере не уходит за рамку телефона -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

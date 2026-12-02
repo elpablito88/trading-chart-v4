@@ -1,0 +1,661 @@
+/**
+ * Торговля на графике — модель, рисование и жесты (перенесено из proto v.3,
+ * Figma FTD-31941 «Торговля с графика», 3.2–3.8).
+ *
+ * Своих панелей у торговли нет: выделенный объект открывает тот же тулбар
+ * выделения, что у алерта и индикатора (src/app.js, режим TRADE), — карусель,
+ * быстрая панель, шторка настроек драгом вверх (src/adv-sheet.js) с формой
+ * src/trade-form.js и футер.
+ *
+ * Объекты (у каждого id для карусели):
+ *  - TP / SL позиции: L<n>. У счёта «841023RG8J2» частичные — 2 TP и 2 SL
+ *    по половине позиции (3.8). Парный уровень: TP1 ↔ SL1, TP2 ↔ SL2.
+ *  - Лимитные ордера: O<n>. На графике одна цена — один бейдж с числом ордеров.
+ *  - Новая заявка (черновик): 'draft' — из баббла ↑ / ↓.
+ *
+ * Правка TP / SL и ордера — сначала черновая (pending): линия на графике
+ * встаёт на новое место, старое остаётся призраком (3.5), в карусели новая
+ * цена. Применяется кнопкой «Подтвердить» (быстрая панель или футер),
+ * откатывается кнопкой «Вернуть»; ушли из режима торговли — правки
+ * отбрасываются. Пары тянутся вместе: правка парного уровня хранится под
+ * его id (или new:<id>, если пары ещё нет) и подтверждается вместе.
+ *
+ * Перетаскивание: тянется только выделенный объект — первый тап выделяет
+ * (3.4), иначе жест уходит графику (листание, скролл экрана).
+ */
+import { fmtPrice } from './series.js';
+import { DS } from './tokens.js';
+
+export const LOT = 10;           // GAZP: 10 акций в лоте
+const PARTIAL = 2;               // счёт с частичными TP / SL
+const HIT = 16;                  // допуск попадания по линии: зона касания 32 px (±16)
+const SLOP = 4;                  // px — до этого касание линии ещё тап
+
+export const ACCS = [
+  { n: 'Мой основной счёт', bal: 928711.35 }, { n: 'Счёт ИИС', iis: true, bal: 412050.8 }, { n: '841023RG8J2', bal: 75320 },
+  { n: 'Срочный рынок', bal: 150000 }, { n: 'ИИС-3', iis: true, bal: 38900.5 }, { n: 'Валютный', bal: 20114.17 }, { n: 'Счёт для облигаций', bal: 263400 },
+];
+
+const COL = {
+  tp: { fill: '#1D9169', line: '#1EA977', txt: '#3FCF98', band: 'rgba(30,169,119,', lbl: 'TP' },
+  sl: { fill: '#E84144', line: '#E84144', txt: '#FF7A7C', band: 'rgba(232,65,68,', lbl: 'SL' },
+};
+const BODY = '#27272F';
+const BG = '#1A1A1F';
+
+export const r2 = (v) => Math.round(v * 100) / 100;
+export const KIND_LABEL = { tp: 'Take-Profit', sl: 'Stop-Loss' };
+
+function mulberry(a) {
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+export function initTrade({ chart, getSwingSeries }) {
+  let accIdx = 0;
+  let ACCPOS = [];
+  let POS = null;
+  let seq = 0;
+  let selId = null;
+  let draft = null;         // { side, type: 'limit' | 'market', price, lots, tp, sl }
+  const edits = new Map();  // id → { price?, lots? } (price: null — снять)
+  let drag = null;
+  let onChange = () => {};
+
+  const cur = () => chart.lastPrice();
+
+  /* ── Позиции ─────────────────────────────────────────────── */
+  // отступы — от размаха последних двух суток: TP / SL рядом со свечами
+  function swing() {
+    const s = getSwingSeries();
+    const n = s.length;
+    let lo = Infinity; let hi = -Infinity;
+    for (let i = Math.max(0, n - 48); i < n; i++) { lo = Math.min(lo, s.l[i]); hi = Math.max(hi, s.h[i]); }
+    return Math.max(hi - lo, s.c[n - 1] * 0.01);
+  }
+  function genPos(i) {
+    const R = mulberry(i * 7919 + Math.floor(Date.now() / 864e5));
+    const u = (a, b) => a + (b - a) * R();
+    const long = i % 2 === 0;
+    const C = cur(); const S = swing();
+    let lots = Math.round(u(2, 20)) * 10;
+    const entry = r2(long ? C - S * u(0.3, 0.38) : C + S * u(0.3, 0.38));
+    const lv = (kind, price, l) => ({ id: `L${++seq}`, kind, price: r2(price), lots: l });
+    const away = (k) => ((k === 'tp') === long ? 1 : -1);    // TP лонга выше, шорта ниже
+    let levels;
+    if (i === PARTIAL) {
+      lots = Math.round(u(2, 8)) * 20;
+      const h = lots / 2;
+      levels = [
+        lv('tp', C + away('tp') * S * u(0.18, 0.28), h), lv('tp', C + away('tp') * S * u(0.4, 0.55), h),
+        lv('sl', entry + away('sl') * S * u(0.15, 0.22), h), lv('sl', entry + away('sl') * S * u(0.32, 0.42), h),
+      ];
+    } else {
+      levels = [lv('tp', C + away('tp') * S * u(0.2, 0.4), lots), lv('sl', entry + away('sl') * S * u(0.12, 0.3), lots)];
+    }
+    // две выставленные заявки для примера: докупка — между позицией и
+    // рынком, встречная (у лонга — продажа) — по другую сторону от рынка,
+    // ниже TP
+    const ord = (side, k) => ({ id: `O${++seq}`, side, price: r2(C + (side === 'buy' ? -1 : 1) * S * k), lots: Math.round(u(1, 5)) * 10 });
+    const orders = [ord(long ? 'buy' : 'sell', u(0.18, 0.21)), ord(long ? 'sell' : 'buy', u(0.1, 0.13))];
+    return { side: long ? 'long' : 'short', lots, entry, levels, orders };
+  }
+  function initPositions() {
+    ACCPOS = ACCS.map((_, i) => genPos(i));
+    usePos(accIdx);
+  }
+  function usePos(i) {
+    accIdx = i;
+    POS = ACCPOS[i];
+    chart.entryPrice = POS.entry;   // начальные алерты обходят линию позиции
+    edits.clear();
+    if (selId && selId !== 'draft') selId = null;
+    chart.invalidate();
+  }
+
+  /* ── P&L и ROI ───────────────────────────────────────────── */
+  // база — позиция, у новой заявки — сама заявка (цена или рынок, сторона)
+  const baseOf = (id) => {
+    if (id === 'draft' && draft) {
+      return { entry: draft.type === 'market' ? cur() : draft.price, dir: draft.side === 'buy' ? 1 : -1, lots: draft.lots };
+    }
+    // TP / SL заявки — от цены заявки и её стороны
+    const o = id && POS.orders.find((x) => x.id === id);
+    if (o) { const e = eff(id, o); return { entry: e.price, dir: o.side === 'buy' ? 1 : -1, lots: e.lots }; }
+    return { entry: POS.entry, dir: POS.side === 'long' ? 1 : -1, lots: POS.lots };
+  };
+  const pnlAt = (id, v, lots) => { const b = baseOf(id); return (v - b.entry) * lots * LOT * b.dir; };
+  const pctAt = (id, v) => { const b = baseOf(id); return ((v - b.entry) / b.entry) * 100 * b.dir; };
+  // ROI уровня: ≥ 0, когда уровень со своей стороны (TP — прибыль, SL — убыток)
+  const roiOf = (id, kind, v) => (v == null ? null : r2(pctAt(id, v) * (kind === 'tp' ? 1 : -1)));
+  const priceFromRoi = (id, kind, r) => { const b = baseOf(id); return r2(b.entry * (1 + (kind === 'tp' ? 1 : -1) * b.dir * r / 100)); };
+  const roiMax = (id, kind) => (kind === 'sl' && baseOf(id).dir > 0 ? 99 : 150);
+  /** Уровень с правильной стороны от базы: лонг — TP выше, SL ниже. */
+  const validLevel = (id, kind, v) => v == null || (roiOf(id, kind, v) > 0 && v > 0);
+  function sideHint(id, kind) {
+    const b = baseOf(id);
+    const above = (kind === 'tp') === (b.dir > 0);
+    return `${COL[kind].lbl} должен быть ${above ? 'выше' : 'ниже'} цены ${id === 'draft' || orderById(id) ? 'заявки' : 'позиции'} (${fmtPrice(b.entry, 2, true)} ₽)`;
+  }
+
+  /* ── Объекты ─────────────────────────────────────────────── */
+  const levelById = (id) => POS.levels.find((l) => l.id === id);
+  const orderById = (id) => POS.orders.find((o) => o.id === id);
+  function pairOf(lv) {
+    const ok = lv.kind === 'tp' ? 'sl' : 'tp';
+    const same = POS.levels.filter((l) => l.kind === lv.kind);
+    const opps = POS.levels.filter((l) => l.kind === ok);
+    return { kind: ok, lv: opps[same.indexOf(lv)] || opps[0] || null };
+  }
+  const pairKey = (lv) => { const p = pairOf(lv); return p.lv ? p.lv.id : `new:${lv.id}`; };
+  const eff = (id, base) => {
+    const e = edits.get(id);
+    return {
+      price: e && 'price' in e ? e.price : base?.price ?? null,
+      lots: e && 'lots' in e ? e.lots : base?.lots ?? 0,
+      tp: e && 'tp' in e ? e.tp : base?.tp ?? null,
+      sl: e && 'sl' in e ? e.sl : base?.sl ?? null,
+    };
+  };
+  const dirtyOne = (id, base) => {
+    const e = edits.get(id); if (!e) return false;
+    return ('price' in e && e.price !== (base?.price ?? null)) || ('lots' in e && e.lots !== (base?.lots ?? 0))
+      || ('tp' in e && e.tp !== (base?.tp ?? null)) || ('sl' in e && e.sl !== (base?.sl ?? null));
+  };
+  function dirty(id) {
+    const lv = levelById(id);
+    if (lv) { const pk = pairKey(lv); return dirtyOne(id, lv) || dirtyOne(pk, pairOf(lv).lv); }
+    const o = orderById(id);
+    return o ? dirtyOne(id, o) : false;
+  }
+  const anyDirty = () => [...POS.levels, ...POS.orders].some((x) => dirty(x.id));
+
+  /** Объект для формы и тулбара — с черновыми значениями. */
+  function get(id = selId) {
+    if (id === 'draft') return draft ? { id, kind: 'draft', ...draft } : null;
+    const lv = levelById(id);
+    if (lv) {
+      const p = pairOf(lv); const pk = pairKey(lv); const pe = eff(pk, p.lv);
+      return {
+        id, kind: lv.kind, committed: lv, ...eff(id, lv),
+        pair: { id: pk, kind: p.kind, lv: p.lv, price: pe.price, lots: p.lv ? pe.lots : (edits.get(pk)?.lots ?? lv.lots) },
+        dirty: dirty(id),
+      };
+    }
+    const o = orderById(id);
+    if (o) return { id, kind: 'order', side: o.side, committed: o, ...eff(id, o), dirty: dirty(id) };
+    return null;
+  }
+
+  /** Подписи карусели — по убыванию цены, как на графике сверху вниз. */
+  function list() {
+    const out = [];
+    for (const lv of POS.levels) {
+      const p = eff(lv.id, lv).price ?? lv.price;
+      out.push({ id: lv.id, price: p, label: KIND_LABEL[lv.kind], sub: `${fmtPrice(p, 2, true)} ₽`, color: COL[lv.kind].txt });
+    }
+    for (const o of POS.orders) {
+      const p = eff(o.id, o).price;
+      out.push({ id: o.id, price: p, label: o.side === 'buy' ? 'Покупка' : 'Продажа', sub: `${fmtPrice(p, 2, true)} ₽`, color: o.side === 'buy' ? COL.tp.txt : COL.sl.txt });
+    }
+    if (draft) {
+      const p = draft.type === 'market' ? cur() : draft.price;
+      out.push({ id: 'draft', price: p, label: 'Новая заявка', sub: `${fmtPrice(p, 2, true)} ₽`, color: 'var(--text-base-default)' });
+    }
+    return out.sort((a, b) => b.price - a.price);
+  }
+
+  /* ── Изменения ───────────────────────────────────────────── */
+  const setEdit = (id, patch) => edits.set(id, { ...(edits.get(id) || {}), ...patch });
+  function clampPrice(id, kind, v) {
+    // TP / SL не переходят цену позиции: лонг — TP выше, SL ниже
+    const b = baseOf(id);
+    const above = (kind === 'tp') === (b.dir > 0);
+    v = r2(Math.max(0.01, v));
+    return above ? Math.max(r2(b.entry + 0.01), v) : Math.min(r2(b.entry - 0.01), v);
+  }
+  function setPrice(id, v, { clamp = false } = {}) {
+    if (id === 'draft') { if (draft && draft.type === 'limit') draft.price = r2(Math.max(0.01, v)); } else {
+      const lv = levelById(id);
+      setEdit(id, { price: v == null ? null : clamp && lv ? clampPrice(id, lv.kind, v) : r2(Math.max(0.01, v)) });
+    }
+    chart.invalidate();
+  }
+  function setLots(id, n) {
+    n = Math.max(1, Math.round(n || 0));
+    if (id === 'draft') { if (draft) draft.lots = n; } else setEdit(id, { lots: Math.min(levelById(id) ? POS.lots : 1e6, n) });
+    chart.invalidate();
+  }
+  /** Парный уровень выделенного TP / SL: цена (null — снять) или лоты. */
+  function setPair(id, patch) {
+    const lv = levelById(id); if (!lv) return;
+    const pk = pairKey(lv);
+    if ('lots' in patch) patch = { lots: Math.min(POS.lots, Math.max(1, Math.round(patch.lots || 0))) };
+    if (!pairOf(lv).lv && !('lots' in (edits.get(pk) || {}))) patch = { lots: lv.lots, ...patch };
+    setEdit(pk, patch);
+    chart.invalidate();
+  }
+  /** TP / SL новой заявки (null — без него). */
+  function setDraftLevel(kind, v) { if (draft) { draft[kind] = v == null ? null : r2(v); chart.invalidate(); } }
+  /** TP / SL выставленной заявки (null — снять); черновое до подтверждения. */
+  function setOrderLevel(id, kind, v) { setEdit(id, { [kind]: v == null ? null : r2(v) }); chart.invalidate(); }
+  /** «Удалить все» из корзины: заявки, TP / SL и новая заявка; undo — вернуть. */
+  function clearAll() {
+    const saved = { levels: [...POS.levels], orders: [...POS.orders], draft };
+    const n = saved.levels.length + saved.orders.length + (draft ? 1 : 0);
+    POS.levels.length = 0; POS.orders.length = 0; draft = null; selId = null; edits.clear();
+    chart.invalidate();
+    return {
+      text: n ? 'Заявки, TP и SL сняты' : null,
+      undo: () => { POS.levels.push(...saved.levels); POS.orders.push(...saved.orders); draft = saved.draft; chart.invalidate(); },
+    };
+  }
+  function setDraft(patch) { if (draft) { Object.assign(draft, patch); chart.invalidate(); } }
+
+  function revert(id) {
+    const lv = levelById(id);
+    edits.delete(id);
+    if (lv) edits.delete(pairKey(lv));
+    chart.invalidate();
+  }
+  /** Применить правки выделенного (и его пары). Возвращает текст для тоста. */
+  function commit(id) {
+    const msgs = [];
+    const lv = levelById(id);
+    if (lv) {
+      const p = pairOf(lv); const pk = pairKey(lv);
+      const apply = (obj, key, kind) => {
+        const e = edits.get(key); edits.delete(key);
+        if (!e) return;
+        const L = COL[kind].lbl;
+        if (obj) {
+          if ('price' in e && e.price == null) { POS.levels.splice(POS.levels.indexOf(obj), 1); msgs.push(`${L} снят`); return; }
+          const moved = 'price' in e && e.price !== obj.price;
+          if ('price' in e) obj.price = e.price;
+          if ('lots' in e) obj.lots = e.lots;
+          msgs.push(moved ? `${L} перенесён на ${fmtPrice(obj.price, 2)} ₽` : `${L}: ${obj.lots} лот`);
+        } else if (e.price != null) {
+          POS.levels.push({ id: `L${++seq}`, kind, price: e.price, lots: e.lots ?? lv.lots });
+          msgs.push(`${L} выставлен на ${fmtPrice(e.price, 2)} ₽`);
+        }
+      };
+      apply(lv, id, lv.kind);
+      apply(p.lv, pk, p.kind);
+      // сам уровень сняли — выделение уходит
+      if (!levelById(id)) selId = null;
+    } else {
+      const o = orderById(id);
+      const e = edits.get(id); edits.delete(id);
+      if (o && e) {
+        if ('price' in e) o.price = e.price;
+        if ('lots' in e) o.lots = e.lots;
+        if ('tp' in e) o.tp = e.tp;
+        if ('sl' in e) o.sl = e.sl;
+        const extra = [o.tp != null && `TP ${fmtPrice(o.tp, 2)}`, o.sl != null && `SL ${fmtPrice(o.sl, 2)}`].filter(Boolean).join(', ');
+        msgs.push(`Заявка: ${o.lots} лот по ${fmtPrice(o.price, 2)} ₽${extra ? ` · ${extra}` : ''}`);
+      }
+    }
+    chart.invalidate();
+    return `${msgs.join(', ')} · ${ACCS[accIdx].n}`;
+  }
+  /** Выставить новую заявку. Возвращает id лимитки (или null у рыночной) и текст. */
+  function place() {
+    if (!draft) return null;
+    const d = draft; draft = null; selId = null;
+    const what = d.side === 'buy' ? 'покупку' : 'продажу';
+    const at = d.type === 'limit' ? `по ${fmtPrice(d.price, 2)} ₽` : 'по рынку';
+    const extra = [d.tp != null && `TP ${fmtPrice(d.tp, 2)}`, d.sl != null && `SL ${fmtPrice(d.sl, 2)}`].filter(Boolean).join(', ');
+    let id = null;
+    if (d.type === 'limit') { id = `O${++seq}`; POS.orders.push({ id, side: d.side, price: d.price, lots: d.lots, tp: d.tp, sl: d.sl }); }
+    chart.invalidate();
+    return { id, text: `Заявка на ${what}: ${d.lots} лот ${at}${extra ? ` · ${extra}` : ''} · ${ACCS[accIdx].n}` };
+  }
+  /** Снять уровень, отменить ордер, убрать черновик. Возвращает { text, undo }. */
+  function remove(id) {
+    if (id === 'draft') { draft = null; selId = null; chart.invalidate(); return { text: null, undo: null }; }
+    revert(id);
+    const lv = levelById(id);
+    if (lv) {
+      const i = POS.levels.indexOf(lv); POS.levels.splice(i, 1); selId = null; chart.invalidate();
+      return { text: `${COL[lv.kind].lbl} снят`, undo: () => { POS.levels.splice(Math.min(i, POS.levels.length), 0, lv); chart.invalidate(); return lv.id; } };
+    }
+    const o = orderById(id);
+    if (o) {
+      const i = POS.orders.indexOf(o); POS.orders.splice(i, 1); selId = null; chart.invalidate();
+      return { text: 'Заявка снята', undo: () => { POS.orders.splice(Math.min(i, POS.orders.length), 0, o); chart.invalidate(); return o.id; } };
+    }
+    return { text: null, undo: null };
+  }
+  function createDraft(side, price) {
+    edits.clear();
+    draft = { side, type: 'limit', price: r2(price), origin: r2(price), lots: 10, tp: null, sl: null };
+    selId = 'draft';
+    chart.invalidate();
+  }
+  function select(id) { selId = id; chart.invalidate(); }
+  /** Ушли из торговли: правки отброшены, черновик убран. true — было что терять. */
+  function leave() {
+    const lost = anyDirty();
+    edits.clear(); draft = null; selId = null; drag = null;
+    chart.invalidate();
+    return lost;
+  }
+
+  /* ── Рисование ───────────────────────────────────────────── */
+  /* Линии — в состояниях алерта (src/chart.js, drawAlerts; Figma Alert
+     states), слева свой бейдж объекта:
+       default  — пунктир 1/2, приглушён (ALERT_DEFAULT); пока выделен другой
+                  объект торговли — гаснет целиком (ALERT_OTHERS);
+       selected — подложка 8 цвета линии, пунктир 1/1, drag handle 16 × 2.5
+                  посередине, на шкале бейдж-обводка с ценой;
+       pressed  — палец на линии: подложка 20, без handle, бейдж на шкале
+                  залит, у шкалы проценты (TP / SL — результат от цены
+                  позиции, ордер и заявка — от текущей цены).
+     Своё, чего у алерта нет: пока цену двигают и не подтвердили, старое
+     место остаётся призраком, а полоса между старой и новой ценой залита
+     тоном линии (3.5). */
+  const ctx = () => chart.ctx;
+  const visible = (y) => y >= -12 && y <= chart.priceH + 12;
+  const LINE_H = 20;            // полоса нажатой линии, как ALERT_H
+  const ALERT_DEFAULT = 0.56;
+  const ALERT_OTHERS = 0.7;
+  const GHOST = 0.35;
+  const TONE = {
+    pos: { line: DS['text-positive-default'], fill: DS['bg-positive-default'], txt: '#3FCF98', tint: DS['alpha-positive-8'], area: DS['alpha-positive-16'], pct: DS['text-positive-hover'] },
+    neg: { line: DS['text-negative-default'], fill: DS['bg-negative-default'], txt: '#FF7A7C', tint: DS['alpha-negative-8'], area: DS['alpha-negative-16'], pct: DS['text-negative-hover'] },
+  };
+  const toneOf = (kind, side) => (kind === 'tp' || side === 'buy' ? TONE.pos : TONE.neg);
+
+  // бейдж: скруглён слева, клюв справа; возвращает x острия
+  function badgePath(c, x0, y, w, r) {
+    const top = y - 10; const bot = y + 10; const xr = x0 + w;
+    c.beginPath(); c.moveTo(x0 + r, top); c.lineTo(xr, top); c.quadraticCurveTo(xr + 3.4, top, xr + 4.6, top + 3.3);
+    c.lineTo(xr + 6.4, y - 1.6); c.quadraticCurveTo(xr + 7, y, xr + 6.4, y + 1.6); c.lineTo(xr + 4.6, bot - 3.3);
+    c.quadraticCurveTo(xr + 3.4, bot, xr, bot); c.lineTo(x0 + r, bot); c.arcTo(x0, bot, x0, bot - r, r);
+    c.lineTo(x0, top + r); c.arcTo(x0, top, x0 + r, top, r); c.closePath();
+    return xr + 7;
+  }
+  function innerPath(c, xs, xr, y) {
+    c.beginPath(); c.moveTo(xs, y - 9); c.lineTo(xr + 0.6, y - 9); c.quadraticCurveTo(xr + 2.9, y - 9, xr + 3.7, y - 6.8);
+    c.lineTo(xr + 5.6, y - 1.1); c.quadraticCurveTo(xr + 5.95, y, xr + 5.6, y + 1.1); c.lineTo(xr + 3.7, y + 6.8);
+    c.quadraticCurveTo(xr + 2.9, y + 9, xr + 0.6, y + 9); c.lineTo(xs, y + 9); c.closePath();
+  }
+  function text(t, x, y, size, weight, color, align = 'center') {
+    const c = ctx();
+    chart._font(weight, size, size >= 12 ? -0.12 : 0.054);
+    c.fillStyle = color; c.textBaseline = 'alphabetic';
+    chart._tnum(t, x, chart._mid(y, size), align);
+  }
+  function solid(x1, x2, y, col) {
+    const c = ctx(); c.save(); c.strokeStyle = col; c.lineWidth = 1; const yy = chart._snap(y, 1);
+    c.beginPath(); c.moveTo(x1, yy); c.lineTo(x2, yy); c.stroke(); c.restore();
+  }
+
+  /* бейджи слева — у каждого объекта свой; возвращают x острия */
+  // TP / SL: [TP|100›] — залитая метка, тёмное тело с лотами
+  function tpslBadge(y, kind, lots) {
+    const c = ctx(); const L = COL[kind]; chart._font(600, 12, -0.12);
+    const t = String(lots); const wc = Math.max(22, chart._tnumWidth(t) + 10); const x0 = 4; const wl = 22;
+    const xe = badgePath(c, x0, y, wl + wc, 4); c.fillStyle = L.fill; c.fill();
+    innerPath(c, x0 + wl, x0 + wl + wc, y); c.fillStyle = BODY; c.fill();
+    text(L.lbl, x0 + wl / 2, y, 12, 600, '#FFFFFF');
+    text(t, x0 + wl + wc / 2 + 1, y, 12, 600, L.txt);
+    return xe;
+  }
+  // ордер: контур, число ордеров у группы или лоты; выделенный — залитый
+  function orderBadge(y, side, t, on) {
+    const T = toneOf(null, side); const c = ctx();
+    chart._font(500, 12, -0.12); const w = Math.max(14, chart._tnumWidth(t) + 8);
+    const xe = badgePath(c, 4.5, y, w, 4);
+    c.fillStyle = on ? T.fill : BG; c.fill(); c.strokeStyle = T.line; c.lineWidth = 1; c.stroke();
+    text(t, 4.5 + w / 2 + 1, y, 12, on ? 600 : 500, on ? '#FFFFFF' : T.txt);
+    return xe;
+  }
+  // новая заявка: залитый бейдж с лотами (3.2)
+  function draftBadge(y, side, lots) {
+    const T = toneOf(null, side);
+    return chart._badge(4, y, String(lots || 0), T.fill, '#FFFFFF', 12, 600, -0.12, 1).right;
+  }
+
+  /** Проценты у шкалы нажатой линии — как .Line.Position.Results у алерта. */
+  function pctOf(v, right) {
+    const t = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}`;
+    chart._font(400, 10, 0);
+    const tw = chart._tnumWidth(t);
+    return { text: t, tw, right, left: right - (2 + tw + 2 + 8 + 2), color: v >= 0 ? TONE.pos.pct : TONE.neg.pct };
+  }
+
+  /**
+   * Линия объекта в состоянии state. o: { id, y, price, tone, badge(y) → x,
+   * pct: () → число }. dim — множитель прозрачности (призрак, «другие»).
+   */
+  function drawLine(o, state, dim = 1, band = true) {
+    const { y, tone: T } = o;
+    if (!visible(y)) return;
+    const c = ctx(); c.save(); c.globalAlpha *= dim;
+    const right = chart.plotW;
+    const badgeLeft = chart.w - 2 - 46;
+    if (state === 'default') {
+      const xe = o.badge(y);
+      c.save(); c.globalAlpha *= ALERT_DEFAULT;
+      chart._dashed(xe + 2, y, right, y, T.line, [1, 2]);
+      c.restore();
+      c.restore();
+      return;
+    }
+    const pressed = state === 'pressed';
+    const pct = pressed ? pctOf(o.pct(), right) : null;
+    // сдвинутая линия — без своей подложки: фон один, между старым и новым местом
+    if (band) {
+      const bandH = pressed ? LINE_H : 8;
+      c.fillStyle = T.tint;
+      chart._roundRect(0, y - bandH / 2, right, bandH, 4);
+      c.fill();
+    }
+    const xe = o.badge(y);
+    const end = pct ? pct.left : right;
+    if (state === 'selected') {
+      // drag handle 16 × 2.5 посередине свободной части линии, отступ 4
+      const hx = (xe + right) / 2 - 8;
+      chart._dashed(xe + 2, y, hx - 4, y, T.line, [1, 1]);
+      chart._dashed(hx + 20, y, end, y, T.line, [1, 1]);
+      c.fillStyle = T.line;
+      chart._roundRect(hx, y - 1.25, 16, 2.5, 1.25);
+      c.fill();
+    } else chart._dashed(xe + 2, y, end, y, T.line, [1, 1]);
+    if (pct) {
+      c.fillStyle = pct.color; c.textBaseline = 'alphabetic';
+      chart._font(400, 10, 0); chart._tnum(pct.text, pct.left + 2, chart._mid(y, 10), 'left');
+      chart._font(400, 11, -0.055); c.textAlign = 'center'; c.fillText('%', pct.right - 2 - 4, chart._mid(y, 11));
+    }
+    // бейдж цены на шкале: у выделенной — обводка, у нажатой — залит
+    if (pressed) {
+      chart._roundRect(badgeLeft, y - LINE_H / 2, 46, LINE_H, 4);
+      c.fillStyle = T.fill; c.fill();
+      text(fmtPrice(o.price, 2), badgeLeft + 23, y, 9, 400, DS['text-ondark-default']);
+    } else chart._pill(badgeLeft, y, 46, T.line, fmtPrice(o.price, 2));
+    c.restore();
+  }
+
+  /** Сдвинутый, но не подтверждённый объект: призрак, полоса между ценами, линия на новом месте. */
+  function drawWithGhost(oldO, newO, state, dim) {
+    if (newO && oldO && newO.price !== oldO.price) {
+      const y1 = oldO.y; const y2 = newO.y;
+      const c = ctx(); c.save(); c.globalAlpha *= dim;
+      c.fillStyle = newO.tone.area; c.fillRect(0, Math.min(y1, y2), chart.plotW, Math.abs(y2 - y1));
+      c.restore();
+    }
+    const moved = !!(oldO && newO && newO.price !== oldO.price);
+    if (oldO && (!newO || moved)) drawLine(oldO, 'default', dim * GHOST);
+    if (newO) drawLine(newO, state, dim, !moved);
+  }
+
+  const lastP = () => cur();
+  const fromLast = (p) => ((p - lastP()) / lastP()) * 100;
+  const stateOf = (id) => (selId !== id ? 'default' : drag?.id === id ? 'pressed' : 'selected');
+  const dimOf = (id) => (selId && selId !== id && !(selId === 'draft' && id.startsWith?.('draft')) ? ALERT_OTHERS : 1);
+
+  function levelLine(lv, price, lots, idForPct = lv.id) {
+    return {
+      id: lv.id, y: chart.yOf(price), price, tone: toneOf(lv.kind),
+      badge: (y) => tpslBadge(y, lv.kind, lots), pct: () => pctAt(idForPct, price),
+    };
+  }
+
+  // позиция: [лоты›] + результат в %, зелёная в плюсе, красная в минусе
+  function drawPosition() {
+    const y = chart.yOf(POS.entry); if (!visible(y)) return;
+    const pc = pctAt(null, cur()); const up = pc >= 0;
+    const fill = up ? COL.tp.fill : COL.sl.fill;
+    const c = ctx(); c.save();
+    if (selId) c.globalAlpha *= ALERT_OTHERS;
+    const b = chart._badge(4, y, String(POS.lots), fill, '#FFFFFF', 12, 600, -0.12, 1);
+    const s = `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%`;
+    chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
+    chart._roundRect(b.right + 4, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
+    text(s, b.right + 4 + cw / 2, y, 9, 400, up ? COL.tp.txt : COL.sl.txt);
+    solid(b.right + cw + 6, chart.plotW, y, up ? 'rgba(30,169,119,.6)' : 'rgba(232,65,68,.6)');
+    c.restore();
+  }
+  function drawOrders() {
+    const sel = orderById(selId);
+    // невыделенные одной цены — одним бейджем с числом ордеров
+    const g = new Map();
+    for (const o of POS.orders) {
+      if (o === sel) continue;
+      const e = eff(o.id, o);
+      const k = o.side + e.price; const G = g.get(k) || { side: o.side, price: e.price, n: 0, lots: 0, ids: [] };
+      G.n++; G.lots += e.lots; G.ids.push(o); g.set(k, G);
+    }
+    for (const G of g.values()) {
+      const one = G.ids[0];
+      const line = (price) => ({ id: one.id, y: chart.yOf(price), price, tone: toneOf(null, G.side), badge: (y) => orderBadge(y, G.side, String(G.n > 1 ? G.n : G.lots), false), pct: () => fromLast(price) });
+      const moved = G.n === 1 && dirtyOne(one.id, one);
+      drawWithGhost(moved ? line(one.price) : null, line(G.price), 'default', dimOf(one.id));
+    }
+    // TP / SL заявок — тонкими линиями с лотами заявки; у выделенной — ярче
+    for (const o of POS.orders) {
+      const e = eff(o.id, o);
+      for (const k of ['tp', 'sl']) {
+        const v = e[k]; if (v == null) continue;
+        const d = o === sel ? 1 : selId ? ALERT_OTHERS * 0.6 : 0.8;
+        drawLine({ id: `${o.id}-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, e.lots), pct: () => pctAt(o.id, v) }, 'default', d);
+      }
+    }
+    if (sel) {
+      const e = eff(sel.id, sel);
+      const line = (price, lots) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, String(lots), true), pct: () => fromLast(price) });
+      drawWithGhost(line(sel.price, sel.lots), line(e.price, e.lots), stateOf(sel.id), 1);
+    }
+  }
+  function drawDraft() {
+    if (!draft) return;
+    const on = selId === 'draft';
+    if (draft.type === 'limit') {
+      const p = draft.price;
+      const mk = (q) => ({ id: 'draft', y: chart.yOf(q), price: q, tone: toneOf(null, draft.side), badge: (y) => draftBadge(y, draft.side, draft.lots), pct: () => fromLast(q) });
+      // v.4 «перетаскивание»: на месте, где заявку поставили, — призрак,
+      // между ценами — полоса стороны
+      drawWithGhost(on && draft.origin != null ? mk(draft.origin) : null, mk(p), on ? stateOf('draft') : 'default', on ? 1 : ALERT_OTHERS);
+    }
+    // TP / SL новой заявки — тонкими линиями, двигаются из формы
+    for (const k of ['tp', 'sl']) {
+      if (draft[k] == null) continue;
+      const v = draft[k];
+      drawLine({ id: `draft-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, draft.lots), pct: () => pctAt('draft', v) }, 'default', on ? 1 : ALERT_OTHERS);
+    }
+  }
+
+  const layer = {
+    drawOver() {
+      if (!POS || !chart.series) return;
+      const c = ctx(); c.save(); c.beginPath(); c.rect(0, 0, chart.w, chart.priceH); c.clip();
+      drawPosition();
+      drawOrders();
+      // выделенный уровень — последним, поверх соседей
+      const levels = [...POS.levels].sort((a, b) => (a.id === selId) - (b.id === selId));
+      for (const lv of levels) {
+        const e = eff(lv.id, lv);
+        const st = stateOf(lv.id);
+        // пара выделенного уровня — часть правки: не гаснет
+        const pairOfSel = selId && levelById(selId) && pairOf(levelById(selId)).lv === lv;
+        const dim = pairOfSel ? 1 : dimOf(lv.id);
+        drawWithGhost(levelLine(lv, lv.price, lv.lots), e.price == null ? null : levelLine(lv, e.price, e.lots), st, dim);
+      }
+      // ещё не выставленная пара уровня — пунктиром, пока правку не подтвердили
+      for (const lv of POS.levels) {
+        const p = pairOf(lv);
+        if (p.lv) continue;
+        const e = edits.get(`new:${lv.id}`);
+        if (e?.price != null) drawLine(levelLine({ id: `new:${lv.id}`, kind: p.kind }, e.price, e.lots ?? lv.lots, lv.id), 'default', 1);
+      }
+      drawDraft();
+      c.restore();
+    },
+    // цены, которые автомасштаб держит в кадре
+    scalePrices() {
+      if (!POS) return null;
+      const a = [POS.entry, ...POS.levels.map((l) => l.price)];
+      for (const e of edits.values()) if (e.price != null) a.push(e.price);
+      if (draft) { if (draft.type === 'limit') a.push(draft.price); if (draft.tp != null) a.push(draft.tp); if (draft.sl != null) a.push(draft.sl); }
+      const o = orderById(selId); if (o) a.push(eff(o.id, o).price);
+      return a;
+    },
+  };
+  chart.trade = layer;
+
+  /* ── Жесты (вызывает src/app.js) ─────────────────────────── */
+  /** Объект под пальцем: TP / SL, ордер, линия новой заявки. */
+  function objectAt(p) {
+    if (!POS || p.x > chart.plotW) return null;
+    let best = null; let bd = HIT;
+    const test = (id, price) => { if (price == null) return; const d = Math.abs(p.y - chart.yOf(price)); if (d < bd) { bd = d; best = id; } };
+    if (draft && draft.type === 'limit') test('draft', draft.price);
+    for (const l of POS.levels) test(l.id, eff(l.id, l).price);
+    for (const o of POS.orders) test(o.id, eff(o.id, o).price);
+    return best;
+  }
+  const priceOf = (id) => (id === 'draft' ? (draft?.type === 'limit' ? draft.price : null) : get(id)?.price);
+
+  /** Палец опустился на выделенный объект — тянем его. */
+  function down(p) {
+    if (!selId || p.x > chart.plotW) return false;
+    const price = priceOf(selId); if (price == null) return false;
+    if (Math.abs(p.y - chart.yOf(price)) > HIT) return false;
+    drag = { id: selId, sy: p.y, y0: chart.yOf(price), moved: false };
+    chart.invalidate();   // состояние pressed — сразу под пальцем, как у алерта
+    return true;
+  }
+  function move(p) {
+    if (!drag) return false;
+    const dy = p.y - drag.sy;
+    if (!drag.moved && Math.abs(dy) < SLOP) return true;
+    drag.moved = true;
+    setPrice(drag.id, chart.priceAt(drag.y0 + dy), { clamp: true });
+    onChange();
+    return true;
+  }
+  function up() { const d = drag; drag = null; chart.invalidate(); if (d?.moved) onChange(); return !!d; }
+
+  return {
+    initPositions,
+    get selected() { return selId; },
+    get account() { return accIdx; },
+    get position() { return POS; },
+    get hasDraft() { return !!draft; },
+    get dragging() { return !!drag; },
+    set onChange(fn) { onChange = fn; },
+    setAccount(i) { if (i !== accIdx) usePos(i); },
+    accountName: (i = accIdx) => ACCS[i].n,
+    list, get, dirty, objectAt, select, leave,
+    setPrice, setLots, setPair, setDraft, setDraftLevel, setOrderLevel, clearAll, revert, commit, place, remove, createDraft,
+    down, move, up,
+    pnlAt, pctAt, roiOf, priceFromRoi, roiMax, validLevel, sideHint, baseOf,
+    // для проверок
+    _debug: () => ({ POS, selId, draft, edits: [...edits], levels: POS.levels.map((l) => ({ id: l.id, kind: l.kind, y: chart.yOf(eff(l.id, l).price ?? l.price) })), orders: POS.orders.map((o) => ({ id: o.id, y: chart.yOf(eff(o.id, o).price) })) }),
+  };
+}

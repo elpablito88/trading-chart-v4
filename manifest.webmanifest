@@ -1,0 +1,18 @@
+{
+  "name": "FT Chart",
+  "short_name": "FT Chart",
+  "description": "Прототип мобильного графика Finam: свечи, перемещение пальцем, перекрестие по long-press и баббл действий.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1A1A1F",
+  "theme_color": "#1A1A1F",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
