@@ -55,9 +55,10 @@ const T_DEL_IN = 240;
 function fillItem(node, x) {
   node.classList.toggle('has-sub', !!x.sub);
   if (!x.sub) { node.textContent = x.label; return; }
-  node.innerHTML = `<span class="slidenav__t"></span><span class="slidenav__s tnum"></span>`;
+  node.innerHTML = `<span class="slidenav__t tnum"></span><span class="slidenav__s"></span>`;
   node.firstChild.textContent = x.label;
   node.lastChild.textContent = x.sub;
+  node.lastChild.style.color = x.subColor || '';
 }
 
 export class Carousel {
@@ -95,8 +96,8 @@ export class Carousel {
     if (same) {
       list.forEach((x, i) => {
         const it = this.items[i];
-        if (it.label !== x.label || it.sub !== x.sub) {
-          it.label = x.label; it.sub = x.sub;
+        if (it.label !== x.label || it.sub !== x.sub || it.subColor !== x.subColor) {
+          it.label = x.label; it.sub = x.sub; it.subColor = x.subColor;
           fillItem(it.node, x);
           it.natural = 0;   // перемерить
         }
@@ -124,7 +125,7 @@ export class Carousel {
       node.style.color = x.color || '';   // индикаторы подписаны своим цветом
       node.dataset.i = String(i);
       this.el.appendChild(node);
-      return { id: x.id, label: x.label, sub: x.sub, node, natural: 0 };
+      return { id: x.id, label: x.label, sub: x.sub, subColor: x.subColor, node, natural: 0 };
     });
     const from = fromId == null ? -1 : list.findIndex((x) => x.id === fromId);
     if (collapse && list.length) {

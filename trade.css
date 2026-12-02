@@ -230,11 +230,12 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 /* карусель заявок: название цветом стороны, цена строкой ниже
    (Body 15 Medium / Caption 12); у соседей цена — secondary, в
    раскрытой шторке название текущей — text/base/default */
-.slidenav__item.has-sub { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 2px; }
+.slidenav__item.has-sub { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 0; }
 .charttb[data-variant="b"] .slidenav__item.has-sub { line-height: 1; }
-.slidenav__t { font-size: 15px; line-height: 20px; letter-spacing: -.33px; }
-.slidenav__s { font-size: 12px; line-height: 16px; letter-spacing: -.12px; color: var(--text-base-secondary); }
-.slidenav__item.is-current .slidenav__s { color: var(--text-base-default); }
+/* FTD-31941 v.4 (Carousel 573:121948): цена — Body 14 Medium Tnum,
+   text/base/default; тип — Caption 10 Medium, цвет стороны (из JS) */
+.slidenav__t { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -.224px; color: var(--text-base-default); }
+.slidenav__s { font-size: 10px; line-height: 14px; font-weight: 500; letter-spacing: 0; color: var(--text-base-default); }
 /* новая (неподтверждённая) заявка — название и цена белые (trade.js, list);
    выставленные — названием цвета стороны, и в шторке тоже */
 /* шторка новой заявки (Figma 573:121654): вкладки Купить / Продать с

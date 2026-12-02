@@ -50,6 +50,9 @@ const BG = '#1A1A1F';
 
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const KIND_LABEL = { tp: 'Take-Profit', sl: 'Stop-Loss' };
+// цвет типа в карусели — text/positive/default и text/negative/default
+const POSC = 'var(--text-positive-default)';
+const NEGC = 'var(--text-negative-default)';
 
 function mulberry(a) {
   return () => {
@@ -215,23 +218,27 @@ export function initTrade({ chart, getSwingSeries }) {
     return null;
   }
 
-  /** Подписи карусели — по убыванию цены, как на графике сверху вниз. */
+  /** Подписи карусели — по убыванию цены, как на графике сверху вниз.
+   *  FTD-31941 v.4 (Carousel 573:121948): сверху цена (Body 14 Medium,
+   *  text/base/default), под ней тип — Caption 10 Medium цветом стороны
+   *  (subColor); у новой заявки — text/base/default. */
   function list() {
     const out = [];
     // позиция: «Лонг 180 лот», цвет — в плюсе или в минусе
     const up = pctAt(null, cur()) >= 0;
-    out.push({ id: POS_ID, price: POS.entry, label: 'Позиция', sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, color: up ? COL.tp.txt : COL.sl.txt });
+    const money = (p) => `${fmtPrice(p, 2, true)} ₽`;
+    out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: up ? POSC : NEGC });
     for (const lv of POS.levels) {
       const p = eff(lv.id, lv).price ?? lv.price;
-      out.push({ id: lv.id, price: p, label: KIND_LABEL[lv.kind], sub: `${fmtPrice(p, 2, true)} ₽`, color: COL[lv.kind].txt });
+      out.push({ id: lv.id, price: p, label: money(p), sub: KIND_LABEL[lv.kind], subColor: lv.kind === 'tp' ? POSC : NEGC });
     }
     for (const o of POS.orders) {
       const p = eff(o.id, o).price;
-      out.push({ id: o.id, price: p, label: o.side === 'buy' ? 'Покупка' : 'Продажа', sub: `${fmtPrice(p, 2, true)} ₽`, color: o.side === 'buy' ? COL.tp.txt : COL.sl.txt });
+      out.push({ id: o.id, price: p, label: money(p), sub: o.side === 'buy' ? 'Покупка' : 'Продажа', subColor: o.side === 'buy' ? POSC : NEGC });
     }
     if (draft) {
       const p = draft.type === 'market' ? cur() : draft.price;
-      out.push({ id: 'draft', price: p, label: 'Новая заявка', sub: `${fmtPrice(p, 2, true)} ₽`, color: 'var(--text-base-default)' });
+      out.push({ id: 'draft', price: p, label: money(p), sub: 'Новая заявка', subColor: 'var(--text-base-default)' });
     }
     return out.sort((a, b) => b.price - a.price);
   }
