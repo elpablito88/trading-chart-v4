@@ -3483,13 +3483,14 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
+  width: auto;
+  min-width: 72px;   /* единый ритм: − и + на одной вертикали во всех строках */
   height: 48px;
-  padding: 6px 4px;
+  padding: 6px 2px;  /* цена «118,93 ₽» укладывается в 72 */
   border-radius: 10px;
 }
-/* цена алерта — поле по содержимому */
-.sinput.is-fit .sinput__field { width: auto; min-width: 56px; }
+/* цена — поле по содержимому, но не уже 72 */
+.sinput.is-fit .sinput__field { width: auto; min-width: 72px; }
 .sinput.is-cell.has-input .sinput__value {
   min-width: 0;
   padding: 0;
