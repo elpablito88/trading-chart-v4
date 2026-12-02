@@ -316,3 +316,8 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 .acccar__track { cursor: grab; -webkit-user-select: none; user-select: none; }
 .acccar__track.is-drag { cursor: grabbing; scroll-snap-type: none; }
 .acccell__ic { pointer-events: none; -webkit-user-drag: none; }
+
+/* Степперы формы торговли (цена, лоты, ROI): блок с числом не уже 68 —
+   − и + стоят по одной вертикали во всех строках; число по центру блока */
+.tradeform .sinput.is-cell .sinput__field { width: auto; min-width: 68px; justify-content: center; }
+.tradeform .sinput.is-cell .sinput__value { text-align: center; }
