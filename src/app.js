@@ -2886,6 +2886,8 @@ screenEl.classList.toggle('is-standalone', standalone);
 // рисуют система и браузер (styles.css, .is-device)
 const onDevice = standalone || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 screenEl.classList.toggle('is-device', onDevice);
+// на компьютере экран — в корпусе iPhone 17 (styles.css, .is-frame)
+document.documentElement.classList.toggle('is-frame', !onDevice);
 applyPanelRadius(screenEl);   // окно палитры и шторка — концентрично углам дисплея
 // Android: снизу системная панель навигации без инсета — кнопкам заявки и
 // тулбару нужен дополнительный отступ (см. --android-pb в styles.css)

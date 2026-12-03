@@ -34,6 +34,14 @@
 </head>
 <body>
 
+<!-- Корпус iPhone 17 — только в браузере на компьютере (html.is-frame,
+     src/app.js); на телефоне обёртка ничего не меняет (display: contents) -->
+<div class="device">
+  <i class="device__btn is-left is-action" aria-hidden="true"></i>
+  <i class="device__btn is-left is-vol-up" aria-hidden="true"></i>
+  <i class="device__btn is-left is-vol-down" aria-hidden="true"></i>
+  <i class="device__btn is-right is-power" aria-hidden="true"></i>
+  <i class="device__btn is-right is-cam" aria-hidden="true"></i>
 <div class="screen" id="screen">
 
   <!-- Прокручиваемая часть экрана: от шапки до периодов. Пока график
@@ -579,6 +587,7 @@
   <!-- тост — внутри экрана: в превью на компьютере не уходит за рамку телефона -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
+</div><!-- /.device -->
 
 
 

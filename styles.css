@@ -3962,3 +3962,54 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .stylesheet__line:not(.is-stretch) { width: 48px; flex: none; }
 .stylesheet__line.is-dash-long { gap: 4px; }
 .stylesheet__line.is-dash-short { gap: 6px; }
+
+/* ── Корпус iPhone 17 (только компьютер: html.is-frame, src/app.js) ──
+   Дисплей 402 × 874 pt, скругление 62 (как safe area и статус-бар, --sb-h);
+   чёрный бортик 12, кромка корпуса 1.5; кнопки: слева Action и громкость,
+   справа питание и Camera Control. Экран 1:1, без масштаба — иначе
+   разъедутся координаты жестов; не влезает по высоте — страница
+   прокручивается. На телефоне обёртка не видна (display: contents). */
+.device { display: contents; }
+.device__btn { display: none; }
+html.is-frame, html.is-frame body { height: auto; min-height: 100%; overflow: auto; }
+html.is-frame body {
+  display: grid;
+  place-items: center;
+  padding: 32px 24px;
+  box-sizing: border-box;
+  background: radial-gradient(120% 80% at 50% 20%, #24242B 0%, #0D0D10 70%);
+}
+html.is-frame .device {
+  position: relative;
+  display: block;
+  padding: 12px;
+  border-radius: 74px;
+  background: #050506;
+  box-shadow:
+    inset 0 0 0 1px #1C1C21,
+    0 0 0 1.5px #3E3E46,
+    0 0 0 2.5px #18181C,
+    0 40px 90px rgba(0, 0, 0, .55),
+    0 12px 30px rgba(0, 0, 0, .35);
+}
+html.is-frame .screen {
+  width: 402px;
+  max-width: none;
+  height: 874px;
+  border-radius: 62px;
+}
+html.is-frame .device__btn {
+  display: block;
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2A2A30, #4A4A53);
+  pointer-events: none;
+}
+html.is-frame .device__btn.is-left { left: -4px; }
+html.is-frame .device__btn.is-right { right: -4px; background: linear-gradient(90deg, #4A4A53, #2A2A30); }
+.device__btn.is-action { top: 148px; height: 32px; }
+.device__btn.is-vol-up { top: 204px; height: 58px; }
+.device__btn.is-vol-down { top: 274px; height: 58px; }
+.device__btn.is-power { top: 236px; height: 92px; }
+.device__btn.is-cam { top: 520px; height: 64px; border-radius: 1px; }
