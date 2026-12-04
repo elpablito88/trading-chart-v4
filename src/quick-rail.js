@@ -1,19 +1,20 @@
 /**
- * Баббл, вариант «Вертикальный» — стеклянная пилюля быстрого выставления у
- * шкалы цен (реф — быстрое меню cTrader, но справа: левый край у нас
- * занят тегами заявок, TP / SL и позиции).
+ * Баббл, вариант «Вертикальный» — стеклянная пилюля быстрого выставления
+ * у левого края графика, по центру его высоты (реф — быстрое меню cTrader).
  *
  * Как живёт:
- *  - Выезжает справа, когда отпустили палец после долгого нажатия
- *    (перекрестие): встаёт на его цену, перекрестие уходит — остаётся
- *    горизонтальная линия с ценой на шкале.
- *  - Привязана к цене, а не к точке экрана: график листают и масштабируют
- *    как обычно, линия и пилюля едут вместе с ценой (sync из chart.onDraw).
- *  - Тянут саму пилюлю вверх-вниз — меняется цена.
- *  - Убирается: смахнули вправо за край, тап мимо по графику, нажали
+ *  - Выезжает слева, когда отпустили палец после долгого нажатия
+ *    (перекрестие): берёт его цену, перекрестие уходит — остаётся
+ *    горизонтальная линия этой цены с бейджем на шкале.
+ *  - Пилюля стоит на месте, линия привязана к цене: график листают и
+ *    масштабируют как обычно, линия едет вместе с ценой (sync из
+ *    chart.onDraw).
+ *  - Тянут пилюлю вверх-вниз — двигается цена (линия), сама пилюля на месте.
+ *  - Убирается: смахнули влево за край, тап мимо по графику, нажали
  *    действие, новое долгое нажатие (новое перекрестие), выделили объект.
  *
- * Кнопки сверху вниз: Купить (↑, зелёная), Продать (↓, красная), Алерт.
+ * Кнопки сверху вниз: Купить (↑), Продать (↓), Алерт — прозрачные,
+ * стрелки цветом направления.
  */
 
 import { ICONS } from './icons.js';
@@ -24,11 +25,10 @@ const BTN = 40;
 const GAP = 4;
 const PAD = 4;
 const GRIP = 16;
-const RAIL_W = BTN + PAD * 2;                        // 48
 const RAIL_H = GRIP + 3 * BTN + 2 * GAP + PAD;      // 148
-const EDGE = 8;           // от шкалы цен
+const EDGE = 8;           // от левого края графика
 const SLOP = 6;           // px — до этого касание пилюли ещё тап
-const SWIPE_OUT = 56;     // px вправо — пилюля уезжает
+const SWIPE_OUT = 56;     // px влево — пилюля уезжает
 const T_OUT = 180;
 
 export function initQuickRail({ chart, host, onAction }) {
@@ -60,9 +60,9 @@ export function initQuickRail({ chart, host, onAction }) {
     line.style.width = `${chart.w}px`;
     line.style.setProperty('--plot-w', `${plotW}px`);
     tag.textContent = fmtPrice(price, 2);
-    const top = Math.max(4, Math.min(chart.priceH - RAIL_H - 4, y - GRIP - BTN * 1.5 - GAP));
-    rail.style.left = `${plotW - RAIL_W - EDGE}px`;
-    rail.style.top = `${Math.round(top)}px`;
+    // по центру области цен, у левого края
+    rail.style.left = `${EDGE}px`;
+    rail.style.top = `${Math.round(Math.max(4, (chart.priceH - RAIL_H) / 2))}px`;
   }
 
   function open(p) {
@@ -108,7 +108,7 @@ export function initQuickRail({ chart, host, onAction }) {
     const dx = e.clientX - g.x0; const dy = e.clientY - g.y0;
     if (!g.mode) {
       if (Math.hypot(dx, dy) < SLOP) return;
-      g.mode = dx > Math.abs(dy) ? 'swipe' : 'move';
+      g.mode = -dx > Math.abs(dy) ? 'swipe' : 'move';
       g.btn?.classList.remove('is-down');
       if (g.mode === 'swipe') rail.classList.add('is-swipe');
     }
@@ -117,8 +117,8 @@ export function initQuickRail({ chart, host, onAction }) {
       const p = Math.round(chart.priceAt(y) * 100) / 100;
       if (p !== price) { price = p; sync(); }
     } else {
-      const k = Math.max(0, dx);
-      rail.style.setProperty('--dx', `${k}px`);
+      const k = Math.max(0, -dx);
+      rail.style.setProperty('--dx', `${-k}px`);
       rail.style.opacity = String(Math.max(0.2, 1 - k / (SWIPE_OUT * 2)));
     }
   });
@@ -129,7 +129,7 @@ export function initQuickRail({ chart, host, onAction }) {
     rail.style.opacity = '';
     if (s.mode === 'swipe') {
       rail.classList.remove('is-swipe');
-      if (e.clientX - s.x0 > SWIPE_OUT && e.type !== 'pointercancel') { tick(); close(); } else rail.style.setProperty('--dx', '0px');
+      if (s.x0 - e.clientX > SWIPE_OUT && e.type !== 'pointercancel') { tick(); close(); } else rail.style.setProperty('--dx', '0px');
       return;
     }
     if (s.mode === 'move') { tick(); return; }

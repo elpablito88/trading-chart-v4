@@ -2803,17 +2803,9 @@ typeListEl.addEventListener('click', (e) => {
   setTimeout(() => closeSheet(typeSheetEl), SHEET_HOLD);
 });
 
-for (const b of document.querySelectorAll('.trade-btn')) {
-  // v.4: кнопки под графиком — та же новая заявка, что из баббла, у
-  // последней цены (покупка на 1 % ниже, продажа на 1 % выше)
-  b.addEventListener('click', () => {
-    const buy = b.classList.contains('is-buy');
-    const last = chart.lastPrice();
-    leaveTrade();
-    trade.createDraft(buy ? 'buy' : 'sell', last * (buy ? 0.99 : 1.01));
-    selectTrade('draft');
-  });
-}
+// Кнопки «Купить» / «Продать» под графиком — покупка и продажа по рынку:
+// это другой флоу, в прототипе его нет. С новой заявкой с графика
+// (лимитной, из баббла) их не связываем — обработчика нет намеренно.
 /* ── Индикаторы: кнопка fx, каталог, менеджер (вариант А — шторка,
    Б — вкладка «На графике»), снекбар ── */
 const indUI = initIndicatorsUI({
