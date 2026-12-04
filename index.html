@@ -38,7 +38,15 @@
      src/app.js); на телефоне обёртка ничего не меняет (display: contents) -->
 <!-- на компьютере — та же «Новая сессия» рядом с корпусом: видна всегда,
      что бы ни было открыто на экране -->
-<button class="sessbtn" type="button" data-new-session><span data-icon="arrow-clockwise"></span>Новая сессия</button>
+<div class="protobar">
+  <button class="sessbtn" type="button" data-new-session><span data-icon="arrow-clockwise"></span>Новая сессия</button>
+  <!-- вариант баббла быстрых действий (src/app.js, setBubbleVariant) -->
+  <div class="protoseg" role="group" aria-label="Баббл">
+    <span class="protoseg__l">Баббл</span>
+    <button type="button" data-bubble-v="h" aria-pressed="true">Горизонтальный</button>
+    <button type="button" data-bubble-v="v" aria-pressed="false">Вертикальный</button>
+  </div>
+</div>
 <div class="device">
   <i class="device__btn is-left is-action" aria-hidden="true"></i>
   <i class="device__btn is-left is-vol-up" aria-hidden="true"></i>

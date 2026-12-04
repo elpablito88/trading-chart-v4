@@ -44,6 +44,7 @@ import { tick } from './haptics.js';
 import { PRICE_ICONS } from './icons-price.js';
 import { CATALOG } from './catalog.js';
 import { initTrade, POS_ID } from './trade.js';
+import { initQuickRail } from './quick-rail.js';
 import { initTradeForm } from './trade-form.js';
 import { initChartSettings } from './chart-settings.js';
 import {
@@ -154,6 +155,7 @@ function renderQuote(s) {
 
 /* ── Баббл ────────────────────────────────────────────────── */
 let bubbleShift = null;   // ручка: баббл отпустили в другом месте — держим смещение
+let quickRail = null;     // вертикальный вариант баббла (ниже, src/quick-rail.js)
 function positionBubble() {
   if (!chart.aim) return;
   const { x } = chart.aim;
@@ -174,6 +176,7 @@ function showBubble() {
 }
 
 function hideBubble() {
+  quickRail?.close();
   bubbleShift = null;
   bubbleEl.classList.remove('is-open');
   bubbleEl.setAttribute('aria-hidden', 'true');
@@ -204,6 +207,14 @@ function toAimDrag() {
 }
 
 function toAimIdle() {
+  // вариант «Вертикальный»: перекрестие уходит, у шкалы выезжает пилюля на
+  // его цене; график снова листается (src/quick-rail.js)
+  if (bubbleVariant === 'v' && chart.aim && !chart.aimPane) {
+    const p = Math.round(chart.priceAt(chart.aim.y) * 100) / 100;
+    toDefault();
+    quickRail.open(p);
+    return;
+  }
   state.mode = MODE.AIM_IDLE;
   // в секции отдельной панели баббла нет: купить или поставить алерт по
   // значению осциллятора нельзя
@@ -885,6 +896,7 @@ const watermarkEl = document.querySelector('.watermark');
 let watermarkLift = 0;
 let panesOffset = -1;
 chart.onDraw = () => {
+  quickRail?.sync();   // пилюля и её линия едут вместе с ценой
   const show = chart.pan > chart.w * RETURN_AFTER;
   if (show !== returnBtnEl.classList.contains('is-shown')) returnBtnEl.classList.toggle('is-shown', show);
   if (chart.manualScale !== autoBtnEl.classList.contains('is-shown')) autoBtnEl.classList.toggle('is-shown', chart.manualScale);
@@ -1244,6 +1256,7 @@ function endPointer(ev) {
     else if (isTap) {
       const hit = hitAny({ x: startX, y: startY });
       if (hit) selectByTap(hit);
+      else quickRail.close();   // тап мимо — пилюля уезжает
     }
     panning = false;
     return;
@@ -1283,10 +1296,12 @@ bubbleEl.addEventListener('pointerdown', (e) => e.stopPropagation());
 bubbleEl.addEventListener('click', (ev) => {
   const btn = ev.target.closest('.bubble__btn');
   if (!btn) return;
-  const label = btn.getAttribute('aria-label');
   if (!chart.aim) return;
-  const price = chart.priceAt(chart.aim.y);
+  bubbleAction(btn.getAttribute('aria-label'), chart.priceAt(chart.aim.y));
+});
 
+/** Действие баббла (любого варианта) по цене: заявка или алерт. */
+function bubbleAction(label, price) {
   // Алерт встаёт ровно на горизонтальную линию перекрестия (п. 1 постановки)
   if (label === 'Алерт') {
     const alert = { id: ++alertSeq, price: round2(price), paused: false, term: newTerm() };
@@ -1304,7 +1319,26 @@ bubbleEl.addEventListener('click', (ev) => {
     return;
   }
   toast(`${label} по ${fmtPrice(price, 2)}${RUB}`);
+}
+
+/* ── Баббл, вариант «Вертикальный»: стеклянная пилюля у шкалы ── */
+const BUBBLE_VARIANTS = { h: 'Горизонтальный', v: 'Вертикальный' };
+const BUBBLE_KEY = 'finam-chart:bubble-variant';
+let bubbleVariant = (() => { try { const v = localStorage.getItem(BUBBLE_KEY); if (v in BUBBLE_VARIANTS) return v; } catch { /* без хранилища */ } return 'h'; })();
+quickRail = initQuickRail({
+  chart,
+  host: chartEl,
+  onAction: (act, price) => bubbleAction({ buy: 'Купить', sell: 'Продать', alert: 'Алерт' }[act], price),
 });
+function setBubbleVariant(v) {
+  bubbleVariant = v;
+  try { localStorage.setItem(BUBBLE_KEY, v); } catch { /* не сохранится */ }
+  if (state.mode === MODE.AIM_IDLE || quickRail.isOpen) toDefault();
+  for (const b of document.querySelectorAll('[data-bubble-v]')) b.setAttribute('aria-pressed', String(b.dataset.bubbleV === v));
+}
+for (const b of document.querySelectorAll('[data-bubble-v]')) b.addEventListener('click', () => { tick(); setBubbleVariant(b.dataset.bubbleV); });
+setBubbleVariant(bubbleVariant);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && quickRail.isOpen) quickRail.close(); });
 
 /* ── Chart toolbar: карусель и действия ───────────────────── */
 const stepAlert = (dir) => {
@@ -2893,7 +2927,7 @@ screenEl.classList.toggle('is-device', onDevice);
 function newSession() {
   tick();
   try {
-    const keep = new Set([VARIANT_KEY, KB_KEY]);
+    const keep = new Set([VARIANT_KEY, KB_KEY, BUBBLE_KEY]);
     for (const k of Object.keys(localStorage)) if (!keep.has(k)) localStorage.removeItem(k);
     sessionStorage.clear();
   } catch { /* без хранилища — просто перезагрузка */ }
@@ -3039,6 +3073,7 @@ function toggleDebug() {
 
   // переключатель вариантов — применяется сразу, панель не закрывает
   debugBox.appendChild(debugChoice('Вариант:', VARIANTS, () => toolbarEl.dataset.variant, setVariant));
+  debugBox.appendChild(debugChoice('Баббл:', BUBBLE_VARIANTS, () => bubbleVariant, setBubbleVariant));
 
   // тап по плашке мимо кнопок закрывает её
   debugBox.addEventListener('click', toggleDebug);

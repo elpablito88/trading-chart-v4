@@ -4016,11 +4016,18 @@ html.is-frame .device__btn.is-right { right: -4px; background: linear-gradient(9
 
 /* «Новая сессия» на компьютере — рядом с корпусом, вне экрана телефона */
 .sessbtn { display: none; }
-html.is-frame .sessbtn {
+.protobar { display: none; }
+html.is-frame .protobar {
   position: fixed;
   top: 20px;
   right: 20px;
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+html.is-frame .sessbtn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -4038,3 +4045,133 @@ html.is-frame .sessbtn {
 html.is-frame .sessbtn:hover { background: var(--bg-base-hover, #31313A); }
 html.is-frame .sessbtn:focus-visible { outline: 2px solid var(--border-brand-active, #FFBA30); outline-offset: 2px; }
 .sessbtn span, .sessbtn svg { width: 20px; height: 20px; display: block; }
+
+/* переключатель варианта баббла рядом с корпусом (компьютер) */
+.protoseg {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 1000px;
+  background: var(--bg-base-default);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+  font: 500 13px/18px Inter, -apple-system, sans-serif;
+}
+.protoseg__l { padding: 0 8px 0 10px; color: var(--text-base-secondary); }
+.protoseg button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 1000px;
+  background: none;
+  color: var(--text-base-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.protoseg button[aria-pressed="true"] { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+.protoseg button:focus-visible { outline: 2px solid var(--border-brand-active, #FFBA30); outline-offset: 1px; }
+
+/* ── Баббл «Вертикальный»: стеклянная пилюля у шкалы (src/quick-rail.js) ──
+   48 × 148: ручка 16, три кнопки 40 через 4; стекло — полупрозрачный
+   bg/base/default с размытием, кромка 0.5 светлая. Въезжает справа с
+   лёгким перелётом, кнопки — по очереди; смахивание вправо её убирает.
+   Линия цены — пунктир бренда через график, цена — бейдж на шкале. */
+.qrail {
+  --dx: 0px;
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 48px;
+  padding: 0 4px 4px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: rgba(39, 39, 47, .52);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+          backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35);
+  touch-action: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(calc(32px + var(--dx))) scale(.96);
+  transform-origin: 100% 50%;
+  transition: transform 160ms cubic-bezier(.4, 0, 1, 1), opacity 160ms ease, visibility 0s linear 180ms;
+  cursor: grab;
+}
+.qrail.is-open { visibility: visible; opacity: 1; transform: translateX(var(--dx)) scale(1);
+  transition: transform 300ms cubic-bezier(.2, 1.2, .35, 1), opacity 180ms ease, visibility 0s; }
+.qrail.is-open.is-leaving { opacity: 0; transform: translateX(calc(32px + var(--dx))) scale(.96);
+  transition: transform 160ms cubic-bezier(.4, 0, 1, 1), opacity 160ms ease; }
+.qrail.is-swipe { transition: none; cursor: grabbing; }
+.qrail__grip { display: flex; align-items: center; justify-content: center; width: 100%; height: 16px; }
+.qrail__grip i { width: 16px; height: 3px; border-radius: 2px; background: rgba(235, 235, 242, .32); }
+.qrail__btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 1000px;
+  background: rgba(79, 79, 89, .36);
+  color: var(--text-base-default);
+  cursor: pointer;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.qrail__btn svg { width: 24px; height: 24px; }
+.qrail__btn.is-buy { background: var(--bg-positive-default); color: #fff; }
+.qrail__btn.is-sell { background: var(--bg-negative-default); color: #fff; }
+.qrail__btn.is-down { transform: scale(.9); filter: brightness(.9); }
+.qrail.is-open .qrail__btn { animation: qrail-btn 300ms cubic-bezier(.2, 1.2, .35, 1) both; }
+.qrail.is-open .qrail__btn:nth-of-type(2) { animation-delay: 30ms; }
+.qrail.is-open .qrail__btn:nth-of-type(3) { animation-delay: 60ms; }
+.qrail.is-leaving .qrail__btn { animation: none; }
+@keyframes qrail-btn { from { opacity: 0; transform: translateX(14px); } }
+
+.qrline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  height: 0;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 160ms ease, visibility 0s linear 180ms;
+}
+.qrline.is-open { visibility: visible; opacity: 1; transition: opacity 200ms ease, visibility 0s; }
+.qrline.is-open.is-leaving { opacity: 0; }
+.qrline[hidden] { display: none; }
+.qrline__dash {
+  position: absolute;
+  left: 0;
+  top: -.5px;
+  width: var(--plot-w, 100%);
+  height: 0;
+  border-top: 1px dashed var(--bg-brand-default);
+  transform-origin: 100% 0;
+}
+.qrline.is-open:not(.is-leaving) .qrline__dash { animation: qrline-in 320ms cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes qrline-in { from { transform: scaleX(0); } }
+.qrline__tag {
+  position: absolute;
+  left: calc(var(--plot-w, 100%) + 2px);
+  top: -10px;
+  min-width: 46px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--bg-brand-default);
+  color: var(--text-onbrand-default);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qrail, .qrail.is-open, .qrail.is-open.is-leaving { transition: opacity 120ms ease, visibility 0s; transform: translateX(var(--dx)); }
+  .qrail.is-open .qrail__btn, .qrline.is-open .qrline__dash { animation: none; }
+}

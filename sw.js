@@ -1,7 +1,7 @@
 /* Service worker: прекэш оболочки, cache-first для своих файлов.
    VERSION при сборке dist/ заменяется меткой сборки (scripts/build-dist.mjs),
    поэтому каждый выкат ставит новый воркер и чистит старый кэш. */
-const VERSION = 'finam-chart-v4-202612041';
+const VERSION = 'finam-chart-v4-202612042';
 const SHELL = [
   './',
   'index.html',
@@ -29,6 +29,7 @@ const SHELL = [
   'src/icons-price.js',
   'src/data.js',
   'src/indicators.js',
+  'src/quick-rail.js',
   'src/pane-indicators.js',
   'src/sub-chart.js',
   'src/indicators-ui.js',
