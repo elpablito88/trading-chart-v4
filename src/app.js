@@ -2805,7 +2805,7 @@ function setFullscreen(on) {
 }
 fsBtn.addEventListener('click', () => setFullscreen(!screenEl.classList.contains('is-fs')));
 
-for (const b of document.querySelectorAll('.tool-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]), .cp-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]):not(#fsBtn), .tab, .icon-btn:not(#headerBell)')) {
+for (const b of document.querySelectorAll('.tool-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]), .cp-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]):not(#fsBtn), .tab, .icon-btn:not(#headerBell):not([data-new-session])')) {
   b.addEventListener('click', () => {
     const l = b.getAttribute('aria-label') || b.textContent.trim();
     if (l) toast(l);
@@ -2886,6 +2886,20 @@ screenEl.classList.toggle('is-standalone', standalone);
 // рисуют система и браузер (styles.css, .is-device)
 const onDevice = standalone || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 screenEl.classList.toggle('is-device', onDevice);
+/* Новая сессия: всё, что прототип запомнил (настройки графика и прочее
+   своё в localStorage), сбрасывается, страница перезагружается — позиции,
+   заявки, алерты и индикаторы встают как при первом открытии. Вариант
+   прототипа и высота клавиатуры — настройки устройства, их не трогаем. */
+function newSession() {
+  tick();
+  try {
+    const keep = new Set([VARIANT_KEY, KB_KEY]);
+    for (const k of Object.keys(localStorage)) if (!keep.has(k)) localStorage.removeItem(k);
+    sessionStorage.clear();
+  } catch { /* без хранилища — просто перезагрузка */ }
+  location.reload();
+}
+for (const b of document.querySelectorAll('[data-new-session]')) b.addEventListener('click', newSession);
 // на компьютере экран — в корпусе iPhone 17 (styles.css, .is-frame)
 document.documentElement.classList.toggle('is-frame', !onDevice);
 applyPanelRadius(screenEl);   // окно палитры и шторка — концентрично углам дисплея

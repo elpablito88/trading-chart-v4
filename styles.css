@@ -4013,3 +4013,28 @@ html.is-frame .device__btn.is-right { right: -4px; background: linear-gradient(9
 .device__btn.is-vol-down { top: 274px; height: 58px; }
 .device__btn.is-power { top: 236px; height: 92px; }
 .device__btn.is-cam { top: 520px; height: 64px; border-radius: 1px; }
+
+/* «Новая сессия» на компьютере — рядом с корпусом, вне экрана телефона */
+.sessbtn { display: none; }
+html.is-frame .sessbtn {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 1000px;
+  background: var(--bg-base-default);
+  color: var(--text-base-default);
+  font: 500 14px/20px Inter, -apple-system, sans-serif;
+  letter-spacing: -.2px;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+}
+html.is-frame .sessbtn:hover { background: var(--bg-base-hover, #31313A); }
+html.is-frame .sessbtn:focus-visible { outline: 2px solid var(--border-brand-active, #FFBA30); outline-offset: 2px; }
+.sessbtn span, .sessbtn svg { width: 20px; height: 20px; display: block; }

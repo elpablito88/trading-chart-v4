@@ -36,6 +36,9 @@
 
 <!-- Корпус iPhone 17 — только в браузере на компьютере (html.is-frame,
      src/app.js); на телефоне обёртка ничего не меняет (display: contents) -->
+<!-- на компьютере — та же «Новая сессия» рядом с корпусом: видна всегда,
+     что бы ни было открыто на экране -->
+<button class="sessbtn" type="button" data-new-session><span data-icon="arrow-clockwise"></span>Новая сессия</button>
 <div class="device">
   <i class="device__btn is-left is-action" aria-hidden="true"></i>
   <i class="device__btn is-left is-vol-up" aria-hidden="true"></i>
@@ -81,6 +84,8 @@
           </div>
           <div class="navbar__right">
             <!-- алерты инструмента (bell.24): шторка алерта, без алертов — новый -->
+            <!-- новая сессия: всё с нуля и перезагрузка (src/app.js, newSession) -->
+            <button class="icon-btn icon-btn--pad10" type="button" data-new-session aria-label="Новая сессия" title="Новая сессия" data-icon="arrow-clockwise"></button>
             <button class="icon-btn icon-btn--pad10" type="button" id="headerBell" aria-label="Алерты" data-icon="bell-plus"></button>
             <button class="icon-btn icon-btn--pad10 is-brand" type="button" aria-label="В избранное" data-icon="star-filled"></button>
           </div>
