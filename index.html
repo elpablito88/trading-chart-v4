@@ -40,12 +40,6 @@
      что бы ни было открыто на экране -->
 <div class="protobar">
   <button class="sessbtn" type="button" data-new-session><span data-icon="arrow-clockwise"></span>Новая сессия</button>
-  <!-- вариант баббла быстрых действий (src/app.js, setBubbleVariant) -->
-  <div class="protoseg" role="group" aria-label="Баббл">
-    <span class="protoseg__l">Баббл</span>
-    <button type="button" data-bubble-v="h" aria-pressed="true">Горизонтальный</button>
-    <button type="button" data-bubble-v="v" aria-pressed="false">Вертикальный</button>
-  </div>
 </div>
 <div class="device">
   <i class="device__btn is-left is-action" aria-hidden="true"></i>
@@ -237,11 +231,14 @@
     </div>
 
     <div class="bubble" id="bubble" aria-hidden="true">
+      <!-- Chart.Bubble.Mobile (Figma 608:82394): ↑ ↓ | алерт, рисование;
+           стекло, хвостик к перекрестию -->
       <div class="bubble__box">
-        <span class="bubble__grip" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg></span>
-        <button class="bubble__btn is-sell" type="button" aria-label="Продать" data-icon="arrow-down"></button>
         <button class="bubble__btn is-buy"  type="button" aria-label="Купить"  data-icon="arrow-up"></button>
+        <button class="bubble__btn is-sell" type="button" aria-label="Продать" data-icon="arrow-down"></button>
+        <span class="bubble__divider"></span>
         <button class="bubble__btn" type="button" aria-label="Алерт"     data-icon="bell-plus"></button>
+        <button class="bubble__btn" type="button" aria-label="Рисование" data-icon="drawing-add"></button>
       </div>
       <span class="bubble__corner" data-icon="bubble-corner"></span>
     </div>

@@ -290,17 +290,7 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 .tbb [data-act="trade-ok"].is-flip { animation: tradeflip .26s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes tradeflip { 0% { transform: scale(.82); } 100% { transform: scale(1); } }
 
-/* Баббл v.4 (Figma 548:64810, 158 × 48): ручка 16, кнопки Toggle 40
-   через 8 — продать (bg/negative/secondary), купить (bg/positive/secondary),
-   алерт; без хвостика, над графиком под строкой OHLC; тянется за ручку */
-.bubble { width: 158px; transform-origin: 50% 0; }
-.bubble__corner { display: none; }
-.bubble__box { gap: 8px; padding: 4px 4px 4px 0; }
-.bubble__grip { display: flex; width: 16px; height: 40px; align-items: center; margin-right: -6px; color: var(--icon-base-secondary, #8E8E99); cursor: grab; touch-action: none; }
-.bubble__btn { width: 40px; height: 40px; padding: 8px; border-radius: 12px; align-items: center; justify-content: center; }
-.bubble__btn svg { width: 24px; height: 24px; }
-.bubble__btn.is-sell { background: var(--bg-negative-secondary); color: var(--text-negative-default); }
-.bubble__btn.is-buy  { background: var(--bg-positive-secondary); color: var(--text-base-default); }
+/* Баббл — Chart.Bubble.Mobile (Figma 608:82394): стили в styles.css */
 /* OHLC над графиком (v.4): 11 Medium, метки secondary, значения цветом свечи */
 .ohlcrow {
   position: absolute; left: 16px; top: 5px; right: 8px; display: flex; align-items: center; gap: 3px;

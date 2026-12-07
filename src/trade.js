@@ -253,9 +253,24 @@ export function initTrade({ chart, getSwingSeries }) {
     return above ? Math.max(r2(b.entry + 0.01), v) : Math.min(r2(b.entry - 0.01), v);
   }
   function setPrice(id, v, { clamp = false } = {}) {
-    if (id === 'draft') { if (draft && draft.type === 'limit') draft.price = r2(Math.max(0.01, v)); } else {
+    const o = orderById(id);
+    if (id === 'draft') {
+      // TP / SL новой заявки едут вместе с ней: ROI и сторона сохраняются
+      if (draft && draft.type === 'limit') {
+        const np = r2(Math.max(0.01, v)); const d = np - draft.price;
+        draft.price = np;
+        for (const k of ['tp', 'sl']) if (draft[k] != null) draft[k] = r2(draft[k] + d);
+      }
+    } else if (o && v != null) {
+      // и у выставленной заявки
+      const e = eff(id, o); const np = r2(Math.max(0.01, v)); const d = np - e.price;
+      const patch = { price: np };
+      for (const k of ['tp', 'sl']) if (e[k] != null) patch[k] = r2(e[k] + d);
+      setEdit(id, patch);
+    } else {
       const lv = levelById(id);
-      setEdit(id, { price: v == null ? null : clamp && lv ? clampPrice(id, lv.kind, v) : r2(Math.max(0.01, v)) });
+      // TP / SL позиции — всегда со своей стороны от входа (и из формы, и с графика)
+      setEdit(id, { price: v == null ? null : lv ? clampPrice(id, lv.kind, v) : r2(Math.max(0.01, v)) });
     }
     chart.invalidate();
   }
@@ -268,6 +283,7 @@ export function initTrade({ chart, getSwingSeries }) {
   function setPair(id, patch) {
     const lv = levelById(id); if (!lv) return;
     const pk = pairKey(lv);
+    if (patch.price != null) patch = { ...patch, price: clampPrice(id, pairOf(lv).kind, patch.price) };
     if ('lots' in patch) patch = { lots: Math.min(POS.lots, Math.max(1, Math.round(patch.lots || 0))) };
     if (!pairOf(lv).lv && !('lots' in (edits.get(pk) || {}))) patch = { lots: lv.lots, ...patch };
     setEdit(pk, patch);
@@ -294,9 +310,10 @@ export function initTrade({ chart, getSwingSeries }) {
     return lv.id;
   }
   /** TP / SL новой заявки (null — без него). */
-  function setDraftLevel(kind, v) { if (draft) { draft[kind] = v == null ? null : r2(v); chart.invalidate(); } }
+  // не за ценой заявки: TP / SL — только со своей стороны от неё
+  function setDraftLevel(kind, v) { if (draft) { draft[kind] = v == null ? null : clampPrice('draft', kind, v); chart.invalidate(); } }
   /** TP / SL выставленной заявки (null — снять); черновое до подтверждения. */
-  function setOrderLevel(id, kind, v) { setEdit(id, { [kind]: v == null ? null : r2(v) }); chart.invalidate(); }
+  function setOrderLevel(id, kind, v) { setEdit(id, { [kind]: v == null ? null : clampPrice(id, kind, v) }); chart.invalidate(); }
   /** «Удалить все» из корзины: заявки, TP / SL и новая заявка; undo — вернуть. */
   function clearAll() {
     const saved = { levels: [...POS.levels], orders: [...POS.orders], draft };
@@ -403,7 +420,54 @@ export function initTrade({ chart, getSwingSeries }) {
     selId = 'draft';
     chart.invalidate();
   }
-  function select(id) { selId = id; chart.invalidate(); }
+  /* ── Связанные линии выделенного объекта ─────────────────────
+     Выделенный объект — группа линий: новая заявка или заявка со своими
+     TP / SL, уровень позиции с парным, позиция со своими TP / SL. Вся
+     группа подсвечена (related), ручка — только у активной линии
+     (activeLine): её тянули или по ней тапнули. Тянуть можно любую. */
+  let activeLine = null;
+  let pendingLine = null;   // линия под последним тапом (objectAt) — станет активной
+  function groupLines(id = selId) {
+    const out = [];
+    if (!id || !POS) return out;
+    const add = (lid, kind, price) => { if (price != null) out.push({ lid, kind, price }); };
+    if (id === 'draft') {
+      if (!draft) return out;
+      if (draft.type === 'limit') add('draft', 'main', draft.price);
+      add('draft:tp', 'tp', draft.tp); add('draft:sl', 'sl', draft.sl);
+    } else if (id === POS_ID) {
+      for (const k of ['tp', 'sl']) { const key = posKey(k); add(key, k, eff(key, firstLv(k)).price); }
+    } else if (levelById(id)) {
+      const lv = levelById(id); add(id, lv.kind, eff(id, lv).price);
+      const p = pairOf(lv); const pk = pairKey(lv); add(pk, p.kind, eff(pk, p.lv).price);
+    } else if (orderById(id)) {
+      const o = orderById(id); const e = eff(id, o);
+      add(id, 'main', e.price); add(`${id}:tp`, 'tp', e.tp); add(`${id}:sl`, 'sl', e.sl);
+    }
+    return out;
+  }
+  /** Цена линии группы выделенного: для каждой — свой сеттер и свои границы. */
+  function setLinePrice(lid, v) {
+    const id = selId;
+    if (id === 'draft') {
+      if (lid === 'draft') setPrice('draft', v);
+      else setDraftLevel(lid.slice(6), v);
+    } else if (id === POS_ID) {
+      setPosLevel(levelById(lid)?.kind ?? lid.slice(4), { price: v });
+    } else if (levelById(id)) {
+      if (lid === id) setPrice(id, v, { clamp: true });
+      else setPair(id, { price: v });
+    } else if (lid === id) setPrice(id, v);
+    else setOrderLevel(id, lid.slice(id.length + 1), v);
+  }
+  function select(id) {
+    selId = id;
+    const lines = groupLines(id);
+    const main = id === POS_ID ? null : (lines.find((l) => l.lid === id || l.lid === 'draft') ?? lines[0])?.lid ?? null;
+    activeLine = pendingLine && lines.some((l) => l.lid === pendingLine) ? pendingLine : main;
+    pendingLine = null;
+    chart.invalidate();
+  }
   /** Ушли из торговли: правки отброшены, черновик убран. true — было что терять. */
   function leave() {
     const lost = anyDirty();
@@ -565,10 +629,12 @@ export function initTrade({ chart, getSwingSeries }) {
 
   const lastP = () => cur();
   const fromLast = (p) => ((p - lastP()) / lastP()) * 100;
-  const stateOf = (id) => (selId !== id ? 'default' : drag?.id === id ? 'pressed' : 'selected');
+  // состояние линии: активная — selected / pressed, остальные в группе
+  // выделенного — related (подсветка без ручки), прочие — default
+  let grp = new Set();
+  const lineState = (lid) => (!grp.has(lid) ? 'default' : lid === activeLine ? (drag?.lid === lid ? 'pressed' : 'selected') : 'related');
   // у выделенной позиции её TP / SL — часть правки: не гаснут
-  const dimOf = (id) => (selId && selId !== id && !(selId === 'draft' && id.startsWith?.('draft'))
-    && !(selId === POS_ID && levelById(id)) ? ALERT_OTHERS : 1);
+  const dimOf = (id) => (selId && selId !== id && !grp.has(id) ? ALERT_OTHERS : 1);
 
   function levelLine(lv, price, lots, idForPct = lv.id) {
     return {
@@ -617,13 +683,13 @@ export function initTrade({ chart, getSwingSeries }) {
       for (const k of ['tp', 'sl']) {
         const v = e[k]; if (v == null) continue;
         const d = o === sel ? 1 : selId ? ALERT_OTHERS * 0.6 : 0.8;
-        drawLine({ id: `${o.id}-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, e.lots), pct: () => pctAt(o.id, v) }, 'default', d);
+        drawLine({ id: `${o.id}-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, e.lots), pct: () => pctAt(o.id, v) }, lineState(`${o.id}:${k}`), d);
       }
     }
     if (sel) {
       const e = eff(sel.id, sel);
       const line = (price, lots) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, String(lots)), pct: () => fromLast(price) });
-      drawWithGhost(line(sel.price, sel.lots), line(e.price, e.lots), stateOf(sel.id), 1);
+      drawWithGhost(line(sel.price, sel.lots), line(e.price, e.lots), lineState(sel.id), 1);
     }
   }
   function drawDraft() {
@@ -634,13 +700,13 @@ export function initTrade({ chart, getSwingSeries }) {
       const mk = (q) => ({ id: 'draft', y: chart.yOf(q), price: q, tone: toneOf(null, draft.side), badge: (y) => draftBadge(y, draft.side, draft.lots), pct: () => fromLast(q) });
       // v.4 «перетаскивание»: на месте, где заявку поставили, — призрак,
       // между ценами — полоса стороны
-      drawWithGhost(on && draft.origin != null ? mk(draft.origin) : null, mk(p), on ? stateOf('draft') : 'default', on ? 1 : ALERT_OTHERS);
+      drawWithGhost(on && draft.origin != null ? mk(draft.origin) : null, mk(p), lineState('draft'), on ? 1 : ALERT_OTHERS);
     }
     // TP / SL новой заявки — тонкими линиями, двигаются из формы
     for (const k of ['tp', 'sl']) {
       if (draft[k] == null) continue;
       const v = draft[k];
-      drawLine({ id: `draft-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, draft.lots), pct: () => pctAt('draft', v) }, 'default', on ? 1 : ALERT_OTHERS);
+      drawLine({ id: `draft-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, draft.lots), pct: () => pctAt('draft', v) }, lineState(`draft:${k}`), on ? 1 : ALERT_OTHERS);
     }
   }
 
@@ -648,30 +714,27 @@ export function initTrade({ chart, getSwingSeries }) {
     drawOver() {
       if (!POS || !chart.series) return;
       const c = ctx(); c.save(); c.beginPath(); c.rect(0, 0, chart.w, chart.priceH); c.clip();
+      grp = new Set(groupLines().map((l) => l.lid));
       drawPosition();
       drawOrders();
-      // выделенный уровень — последним, поверх соседей
-      const levels = [...POS.levels].sort((a, b) => (a.id === selId) - (b.id === selId));
+      // линии выделенной группы — последними, поверх соседей
+      const levels = [...POS.levels].sort((a, b) => grp.has(a.id) - grp.has(b.id));
       for (const lv of levels) {
         const e = eff(lv.id, lv);
-        const st = stateOf(lv.id);
-        // пара выделенного уровня — часть правки: не гаснет
-        const pairOfSel = selId && levelById(selId) && pairOf(levelById(selId)).lv === lv;
-        const dim = pairOfSel ? 1 : dimOf(lv.id);
-        drawWithGhost(levelLine(lv, lv.price, lv.lots), e.price == null ? null : levelLine(lv, e.price, e.lots), st, dim);
+        drawWithGhost(levelLine(lv, lv.price, lv.lots), e.price == null ? null : levelLine(lv, e.price, e.lots), lineState(lv.id), dimOf(lv.id));
       }
       // ещё не выставленная пара уровня — пунктиром, пока правку не подтвердили
       for (const lv of POS.levels) {
         const p = pairOf(lv);
         if (p.lv) continue;
         const e = edits.get(`new:${lv.id}`);
-        if (e?.price != null) drawLine(levelLine({ id: `new:${lv.id}`, kind: p.kind }, e.price, e.lots ?? lv.lots, lv.id), 'default', 1);
+        if (e?.price != null) drawLine(levelLine({ id: `new:${lv.id}`, kind: p.kind }, e.price, e.lots ?? lv.lots, lv.id), lineState(`new:${lv.id}`), 1);
       }
       // TP / SL, включённые в шторке позиции и ещё не подтверждённые
       for (const k of ['tp', 'sl']) {
         if (firstLv(k)) continue;
         const e = edits.get(`pos:${k}`);
-        if (e?.price != null) drawLine(levelLine({ id: `pos:${k}`, kind: k }, e.price, e.lots ?? POS.lots, POS_ID), 'default', 1);
+        if (e?.price != null) drawLine(levelLine({ id: `pos:${k}`, kind: k }, e.price, e.lots ?? POS.lots, POS_ID), lineState(`pos:${k}`), 1);
       }
       drawDraft();
       c.restore();
@@ -690,24 +753,41 @@ export function initTrade({ chart, getSwingSeries }) {
 
   /* ── Жесты (вызывает src/app.js) ─────────────────────────── */
   /** Объект под пальцем: TP / SL, ордер, линия новой заявки. */
-  function objectAt(p) {
-    if (!POS || p.x > chart.plotW) return null;
+  /** Линия группы выделенного под пальцем (или null). */
+  function groupLineAt(p) {
     let best = null; let bd = HIT;
-    const test = (id, price) => { if (price == null) return; const d = Math.abs(p.y - chart.yOf(price)); if (d < bd) { bd = d; best = id; } };
-    if (draft && draft.type === 'limit') test('draft', draft.price);
-    for (const l of POS.levels) test(l.id, eff(l.id, l).price);
-    for (const o of POS.orders) test(o.id, eff(o.id, o).price);
-    test(POS_ID, POS.entry);   // последней: на равном расстоянии уступает уровням
+    for (const l of groupLines()) { const d = Math.abs(p.y - chart.yOf(l.price)); if (d < bd) { bd = d; best = l; } }
     return best;
   }
-  const priceOf = (id) => (id === 'draft' ? (draft?.type === 'limit' ? draft.price : null) : get(id)?.price);
+  function objectAt(p) {
+    if (!POS || p.x > chart.plotW) return null;
+    pendingLine = null;
+    // сначала — линии выделенной группы: тап по её TP / SL делает их активными
+    const own = selId && groupLineAt(p);
+    if (own) { pendingLine = own.lid; return selId; }
+    let best = null; let bd = HIT; let bestLine = null;
+    const test = (id, price, lid = id) => { if (price == null) return; const d = Math.abs(p.y - chart.yOf(price)); if (d < bd) { bd = d; best = id; bestLine = lid; } };
+    if (draft) {
+      if (draft.type === 'limit') test('draft', draft.price);
+      for (const k of ['tp', 'sl']) test('draft', draft[k], `draft:${k}`);
+    }
+    for (const l of POS.levels) test(l.id, eff(l.id, l).price);
+    for (const o of POS.orders) {
+      const e = eff(o.id, o);
+      test(o.id, e.price);
+      for (const k of ['tp', 'sl']) test(o.id, e[k], `${o.id}:${k}`);
+    }
+    test(POS_ID, POS.entry, null);   // последней: на равном расстоянии уступает уровням
+    pendingLine = bestLine;
+    return best;
+  }
 
-  /** Палец опустился на выделенный объект — тянем его. */
+  /** Палец опустился на линию выделенной группы — тянем её (позицию — нет). */
   function down(p) {
-    if (!selId || selId === POS_ID || p.x > chart.plotW) return false;   // позицию не тянут
-    const price = priceOf(selId); if (price == null) return false;
-    if (Math.abs(p.y - chart.yOf(price)) > HIT) return false;
-    drag = { id: selId, sy: p.y, y0: chart.yOf(price), moved: false };
+    if (!selId || p.x > chart.plotW) return false;
+    const l = groupLineAt(p); if (!l) return false;
+    activeLine = l.lid;
+    drag = { id: selId, lid: l.lid, sy: p.y, y0: chart.yOf(l.price), moved: false };
     chart.invalidate();   // состояние pressed — сразу под пальцем, как у алерта
     return true;
   }
@@ -716,7 +796,7 @@ export function initTrade({ chart, getSwingSeries }) {
     const dy = p.y - drag.sy;
     if (!drag.moved && Math.abs(dy) < SLOP) return true;
     drag.moved = true;
-    setPrice(drag.id, chart.priceAt(drag.y0 + dy), { clamp: true });
+    setLinePrice(drag.lid, chart.priceAt(drag.y0 + dy));
     onChange();
     return true;
   }
