@@ -164,6 +164,19 @@ export function initTrade({ chart, getSwingSeries }) {
     return n;
   }
   const lotsOk = (kind) => lotsUsed(kind) <= POS.lots;
+  /** Сколько лот позиции осталось без уровня этого вида — когда уровни
+   *  вида есть, но покрывают не всю позицию (сняли один из частичных).
+   *  Лоты сами на оставшиеся уровни не перекидываем: какой из нескольких
+   *  брать — решать трейдеру; только сообщаем. */
+  const freeLots = (kind) => (POS.levels.some((l) => l.kind === kind && lvLots(l) > 0) ? Math.max(0, POS.lots - lotsUsed(kind)) : 0);
+  const freeNote = (kind) => { const n = freeLots(kind); return n ? ` · ${n} лот без ${COL[kind].lbl}` : ''; };
+  /** Какие виды правит позиция сейчас: tp, sl или оба — по цвету «Подтвердить». */
+  function posDirtyKinds() {
+    const s = new Set();
+    for (const l of POS.levels) if (l.isNew || dirtyOne(l.id, l)) s.add(l.kind);
+    for (const k of ['tp', 'sl']) if (!firstLv(k) && dirtyOne(`pos:${k}`, null)) s.add(k);
+    return s;
+  }
   const orderById = (id) => POS.orders.find((o) => o.id === id);
   function pairOf(lv) {
     const ok = lv.kind === 'tp' ? 'sl' : 'tp';
@@ -387,7 +400,7 @@ export function initTrade({ chart, getSwingSeries }) {
         }
         if (!e) return;
         if (obj) {
-          if ('price' in e && e.price == null) { POS.levels.splice(POS.levels.indexOf(obj), 1); msgs.push(`${L} снят`); return; }
+          if ('price' in e && e.price == null) { POS.levels.splice(POS.levels.indexOf(obj), 1); msgs.push(`${L} снят${freeNote(kind)}`); return; }
           const moved = 'price' in e && e.price !== obj.price;
           if ('price' in e) obj.price = e.price;
           if ('lots' in e) obj.lots = e.lots;
@@ -446,7 +459,7 @@ export function initTrade({ chart, getSwingSeries }) {
     if (lv?.isNew) { toggleLevel(id, false); selId = null; return { text: null, undo: null }; }
     if (lv) {
       const i = POS.levels.indexOf(lv); POS.levels.splice(i, 1); selId = null; chart.invalidate();
-      return { text: `${COL[lv.kind].lbl} снят`, undo: () => { POS.levels.splice(Math.min(i, POS.levels.length), 0, lv); chart.invalidate(); return lv.id; } };
+      return { text: `${COL[lv.kind].lbl} снят${freeNote(lv.kind)}`, undo: () => { POS.levels.splice(Math.min(i, POS.levels.length), 0, lv); chart.invalidate(); return lv.id; } };
     }
     const o = orderById(id);
     if (o) {
@@ -857,7 +870,9 @@ export function initTrade({ chart, getSwingSeries }) {
     accountName: (i = accIdx) => ACCS[i].n,
     list, get, dirty, objectAt, select, leave,
     setPrice, setLots, setPair, setDraft, setDraftLevel, setOrderLevel, setPosLevel, addLevel, toggleLevel, clearAll, revert, commit, place, remove, createDraft,
-    lotsUsed, lotsOk,
+    lotsUsed, lotsOk, posDirtyKinds, freeLots,
+    // вид активной линии выделенного (tp / sl / main) — цвет кнопки
+    get activeKind() { return groupLines().find((l) => l.lid === activeLine)?.kind ?? null; },
     down, move, up,
     pnlAt, pctAt, roiOf, priceFromRoi, roiMax, validLevel, sideHint, baseOf,
     // для проверок

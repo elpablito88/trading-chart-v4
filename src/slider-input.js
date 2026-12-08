@@ -131,9 +131,10 @@ export class SliderInput {
    * целых счётчиков вроде сделок алерта шаг 1 и так точный.
    */
   constructor({ label, min, max, smax = max, step = 1, value, input = true, format, onChange, onScrub, onEdit, lockY = true,
-    free = false, span = 0, unit = '', prefix = null, inputMode = null, signed = false, cell = false, icon = null, fit = false, tone = null,
+    free = false, span = 0, unit = '', prefix = null, inputMode = null, signed = false, cell = false, icon = null, fit = false, tone = null, note = null,
     pxStep = 0, finePx = FINE_PX, valuePerPx = null, fineRatio = 0.25, accel = null, fine = true }) {
-    Object.assign(this, { label, min, max, smax: Math.min(smax, max), step, input, onChange, onScrub, onEdit, lockY, free, span, unit, prefix, cell, tone, signed });
+    // note(v) — подпись после значения тоном тише, как единица: «70 (64%)»
+    Object.assign(this, { label, min, max, smax: Math.min(smax, max), step, input, onChange, onScrub, onEdit, lockY, free, span, unit, prefix, cell, tone, signed, note });
     this.dec = decimals(step);
     this.format = format ?? ((v) => v.toFixed(this.dec).replace('.', ','));
     this.value = this._round(value);
@@ -340,6 +341,13 @@ export class SliderInput {
       u.className = 'sinput__unit';
       u.textContent = `${unitGap(this.unit)}${this.unit}`;
       this.valueEl.append(u);
+    }
+    const note = this.note?.(this.value);
+    if (note) {
+      const n = document.createElement('span');
+      n.className = 'sinput__unit';
+      n.textContent = `\u00a0${note}`;
+      this.valueEl.append(n);
     }
     const badge = this.unit ? `${text}${unitGap(this.unit)}${this.unit}` : text;
     if (this.badgeEl.textContent !== badge) {

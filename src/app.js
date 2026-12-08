@@ -1805,8 +1805,9 @@ function tradeReady(o) {
 
 function syncTradeBar(o) {
   const draft = o.kind === 'draft';
-  // позиция: вместо − / + — «+TP» и «+SL», снять нечего, подтверждение жёлтое
+  // позиция: вместо − / + — «+TP» и «+SL», снять нечего
   const pos = o.kind === 'position';
+  const brand = () => pos && !posTone;   // у позиции без вида — жёлтая
   toolbarEl.classList.toggle('is-pos', pos);
   const ready = tradeReady(o);
   const buy = o.side === 'buy';
@@ -1817,18 +1818,26 @@ function syncTradeBar(o) {
   for (const b of toolbarEl.querySelectorAll('.tbb [data-act="minus"], .tbb [data-act="plus"]')) {
     b.disabled = draft && o.type === 'market';
   }
-  // цвет кнопки — сторона: у заявки — её, у TP зелёный, у SL красный
-  const green = o.kind === 'tp' || (o.kind !== 'sl' && buy);
+  // цвет кнопки — сторона: у заявки — её, у TP зелёный, у SL красный.
+  // У позиции — по тому, что правят: только TP — зелёная, только SL —
+  // красная, оба — по активной линии; ничего не выбрано — жёлтая
+  let green = o.kind === 'tp' || (o.kind !== 'sl' && buy);
+  let posTone = null;
+  if (o.kind === 'position') {
+    const ks = trade.posDirtyKinds();
+    posTone = ks.size === 1 ? [...ks][0] : ['tp', 'sl'].includes(trade.activeKind) ? trade.activeKind : null;
+    green = posTone === 'tp';
+  }
   const ok = toolbarEl.querySelector('.tbb [data-act="trade-ok"]');
   ok.innerHTML = ICONS[draft ? (buy ? 'arrow-up' : 'arrow-down') : 'check'];
-  ok.classList.toggle('is-buy', !pos && green);
-  ok.classList.toggle('is-sell', !pos && !green);
+  ok.classList.toggle('is-buy', !brand() && green);
+  ok.classList.toggle('is-sell', !brand() && !green);
   ok.disabled = !ready;
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
   wide.textContent = draft ? `Заявка на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
-  wide.classList.toggle('is-buy', !pos && green);
-  wide.classList.toggle('is-sell', !pos && !green);
+  wide.classList.toggle('is-buy', !brand() && green);
+  wide.classList.toggle('is-sell', !brand() && !green);
   wide.disabled = !ready;
 }
 

@@ -51,9 +51,11 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     pxStep: 2, fineRatio: 0.25, accel: PRICE_ACCEL, valuePerPx: () => pricePerPt(),
     unit: '₽', format: fmt, onScrub, onEdit, onChange,
   });
-  const lotsCell = (label, value, max, onChange) => new SliderInput({
-    label, min: 1, max, smax: Math.min(max, 100), step: 1, value, cell: true, fine: false, onScrub, onEdit, onChange,
+  const lotsCell = (label, value, max, onChange, note = null) => new SliderInput({
+    label, min: 1, max, smax: Math.min(max, 100), step: 1, value, cell: true, fine: false, note, onScrub, onEdit, onChange,
   });
+  // у TP / SL позиции — доля от позиции в скобках: «70 (64%)»
+  const ofPos = (v) => `(${Math.round((v / trade.position.lots) * 100)}%)`;
   const roiCell = (label, value, max, onChange) => new SliderInput({
     label, min: 0, max, smax: max, step: 0.01, value, cell: true, unit: '%', onScrub, onEdit, onChange,
   });
@@ -269,7 +271,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const id = o.id; const P = trade.position;
     const f = {};
     f.price = priceCell('Цена активации', o.price ?? lastPrice(), (v) => { trade.setPrice(id, v); onModel(); });
-    f.lots = lotsCell('Количество', o.lots, P.lots, (v) => { trade.setLots(id, v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, P.lots, (v) => { trade.setLots(id, v); onModel(); }, ofPos);
     f.roi = roiCell('ROI', Math.max(0, trade.roiOf(id, o.kind, o.price) ?? 0), trade.roiMax(id, o.kind), (v) => {
       trade.setPrice(id, v <= 0 ? null : trade.priceFromRoi(id, o.kind, v)); onModel();
     });
@@ -283,7 +285,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       trade.setPair(id, { price: on ? trade.priceFromRoi(id, pk, DEF_ROI[pk]) : null }); onModel();
     });
     f.pPrice = priceCell('Цена активации', o.pair.price ?? lastPrice(), (v) => { trade.setPair(id, { price: r2(v) }); onModel(); });
-    f.pLots = lotsCell('Количество', o.pair.lots, P.lots, (v) => { trade.setPair(id, { lots: v }); onModel(); });
+    f.pLots = lotsCell('Количество', o.pair.lots, P.lots, (v) => { trade.setPair(id, { lots: v }); onModel(); }, ofPos);
     f.pRoi = roiCell('ROI', Math.max(0, trade.roiOf(id, pk, o.pair.price) ?? 0), trade.roiMax(id, pk), (v) => {
       trade.setPair(id, { price: v <= 0 ? null : trade.priceFromRoi(id, pk, v) }); onModel();
     });
@@ -368,7 +370,10 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
      позицию. Сумма лотов по виду больше позиции — подсказка красным. */
   function lotsHint(kind) {
     const used = trade.lotsUsed(kind); const all = trade.position.lots;
-    return used > all ? `<span class="neg">Сумма ${KIND_LABEL[kind]} — ${used} лот, в позиции ${all}. Уменьшите количество.</span>` : '';
+    if (used > all) return `<span class="neg">Сумма ${KIND_LABEL[kind]} — ${used} лот, в позиции ${all}. Уменьшите количество.</span>`;
+    // частичные покрывают не всю позицию — сколько осталось без уровня
+    const free = trade.freeLots(kind);
+    return free ? `${free} лот из ${all} без ${KIND_LABEL[kind]}. Добавьте уровень или увеличьте количество.` : '';
   }
   function buildPosition(o) {
     const root = h('div', 'advform tradeform');
@@ -393,7 +398,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
         const title = levels.length > 1 ? `${KIND_LABEL[k]} ${i + 1}` : KIND_LABEL[k];
         const sw = switchCell(title, (on) => { trade.toggleLevel(id, on); onModel(); });
         const price = priceCell('Цена активации', x.price ?? lastPrice(), (v) => { trade.setPrice(id, r2(v)); onModel(); });
-        const lots = lotsCell('Количество', x.lots, P().lots, (v) => { trade.setLots(id, v); onModel(); });
+        const lots = lotsCell('Количество', x.lots, P().lots, (v) => { trade.setLots(id, v); onModel(); }, ofPos);
         const roi = roiCell('ROI', Math.max(0, trade.roiOf(POS_ID, k, x.price) ?? 0), trade.roiMax(POS_ID, k), (v) => {
           trade.setPrice(id, v <= 0 ? null : trade.priceFromRoi(POS_ID, k, v)); onModel();
         });
