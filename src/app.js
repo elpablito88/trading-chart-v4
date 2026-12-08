@@ -46,7 +46,7 @@ import { initAccounts } from './accounts.js';
 import { initChartSettings } from './chart-settings.js';
 import { PRICE_ICONS } from './icons-price.js';
 import { CATALOG } from './catalog.js';
-import { initTrade, POS_ID } from './trade.js';
+import { initTrade, POS_ID, ACCS, accIndex } from './trade.js';
 import { initTradeForm } from './trade-form.js';
 import {
   getSeries, TIMEFRAMES, TF_ORDER, RANGES, rangeStart, indexFrom, fmtPrice, fmtPct, fmtVolume, timeAt,
@@ -1775,12 +1775,9 @@ const tradeForm = initTradeForm({
   lastPrice: () => chart.lastPrice(),
   pricePerPt: () => chart.priceAt(0) - chart.priceAt(1),
   onModel: () => syncToolbar({ animate: false }),
-  onAccount(i) {
-    trade.setAccount(i);
-    const P = trade.position;
-    toast(`${P.side === 'long' ? 'Лонг' : 'Шорт'} ${P.lots} лот · ${trade.accountName()}`);
-    syncToolbar({ animate: false });
-  },
+  // карусель счетов в шторке: тот же счёт выбирается и в fullscreen
+  // (src/accounts.js) — оттуда вернётся в switchAccount
+  onAccount(i) { accounts.select(ACCS[i].id); switchAccount(i); },
   onScrub: (on) => onScrub(on),
   onEdit: (on, f) => onFieldEdit(on, f),
 });
@@ -1836,8 +1833,10 @@ function syncTradeBar(o) {
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
   wide.textContent = draft ? `Заявка на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
-  wide.classList.toggle('is-buy', !brand() && green);
-  wide.classList.toggle('is-sell', !brand() && !green);
+  // широкая кнопка в шторке: «Подтвердить» — брендовая жёлтая (не зелёная
+  // и не красная во всю ширину); цвет стороны — только у «Заявка на …»
+  wide.classList.toggle('is-buy', draft && buy);
+  wide.classList.toggle('is-sell', draft && !buy);
   wide.disabled = !ready;
 }
 
@@ -2104,8 +2103,20 @@ const accounts = initAccounts({
     $('.fsbadge.is-account .fsbadge__icon').innerHTML = ICONS[icon];
     $('.fsacct__icon').innerHTML = ICONS[icon];
     fsBar.setAccountName(a.name);
+    // счёт один на весь экран: позиция, заявки и TP / SL на графике — его
+    const i = accIndex(a.id);
+    if (i >= 0) switchAccount(i);
   },
 });
+/** Сменить счёт торговли: позиция на графике и карусель счетов в шторке. */
+function switchAccount(i) {
+  if (i === trade.account) return;
+  trade.setAccount(i);
+  const P = trade.position;
+  toast(`${P.side === 'long' ? 'Лонг' : 'Шорт'} ${P.lots} лот · ${trade.accountName()}`);
+  if (state.mode === MODE.TRADE) syncToolbar({ animate: false });
+  chart.invalidate();
+}
 for (const b of document.querySelectorAll('[data-account-btn]')) b.addEventListener('click', () => accounts.open());
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !accounts.isOpen()) return;
@@ -3199,6 +3210,8 @@ chart.resize();
 loadSeries();
 indUI.addDefaults();
 trade.initPositions();
+// старт — на счёте, выбранном в переключателе (src/accounts.js)
+{ const i = accIndex(accounts.selected?.id); if (i >= 0) trade.setAccount(i); }
 placeInitialAlerts();
 
 /* ── Диагностика раскладки ────────────────────────────────── */

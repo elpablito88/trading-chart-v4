@@ -35,15 +35,18 @@
 .charttb.is-pos .tbb[data-for="trade"] [data-act="minus"],
 .charttb.is-pos .tbb[data-for="trade"] [data-act="plus"],
 .charttb.is-pos .tbb[data-for="trade"] [data-act="revert"] { display: none; }
-.charttb.is-pos[data-mode="trade"] [data-act="delete"],
-.charttb.is-pos[data-mode="trade"] .advfoot__group:first-of-type { visibility: hidden; pointer-events: none; }
+.charttb.is-pos[data-mode="trade"] [data-act="delete"] { visibility: hidden; pointer-events: none; }
+/* в шторке позиции корзины нет — «Подтвердить» во всю ширину */
+.charttb.is-pos[data-mode="trade"] .advfoot__group:first-of-type { display: none; }
+.charttb.is-pos[data-mode="trade"] .advfoot__group.is-trade { margin-left: 0; }
 .tbb__btn[hidden] { display: none; }
 /* подтвердить — круглая Button M; цвет — стороны (ниже, .is-buy / .is-sell) */
 .tbb__btn.is-ok { background: var(--bg-brand-default); color: var(--text-onbrand-default); border-radius: 1000px; }
 button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); background-blend-mode: normal; }
 .tbb__btn.is-ok:disabled { opacity: 1; background: var(--alpha-base-24); color: var(--text-base-tertiary); }
-/* подтверждение — цвета стороны, не жёлтая (FTD-31941 v.4): покупка и TP —
-   bg/positive, продажа и SL — bg/negative */
+/* круглая ✓ в панели — цвет стороны: покупка и TP — bg/positive, продажа
+   и SL — bg/negative. Широкая «Подтвердить» в шторке — жёлтая; цвет
+   стороны у неё — только у новой заявки («Заявка на продажу 10 лот») */
 .tbb__btn.is-ok.is-buy:not(:disabled), .tradeok.is-buy:not(:disabled) { background: var(--bg-positive-default); color: var(--text-onpositive-default, #fff); }
 .tbb__btn.is-ok.is-sell:not(:disabled), .tradeok.is-sell:not(:disabled) { background: var(--bg-negative-default); color: var(--text-onnegative-default, #fff); }
 

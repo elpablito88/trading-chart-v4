@@ -26,7 +26,7 @@ import { tick } from './haptics.js';
 
 /* Счета из макета (Account.List.Mobile) и два скрытых для демонстрации —
    обычно скрывают счета с нулевым балансом */
-const ACCOUNTS = [
+export const ACCOUNTS = [
   { id: 'kub', name: 'Кубышка', num: '15185R7A8U', value: 2560000, profit: 19285.91 },
   { id: 'klf', name: 'КЛФ-423953', num: '76184t0', value: 76123012.98, profit: 493920.4 },
   { id: 'iis', name: 'Инвестиционный счёт', num: '151185RI112B', value: 5983450, profit: -895.5, iis: true },
@@ -396,6 +396,14 @@ export function initAccounts({ root, onChange, notice }) {
     close: hide,
     isOpen,
     get selected() { return byId.get(state.selected); },
+    /** Выбрать счёт снаружи (карусель счетов в шторке торговли): поле
+     *  выбора в fullscreen и список — за ним; onChange — как при тапе. */
+    select(id) {
+      if (!byId.has(id) || id === state.selected) return;
+      state.selected = id;
+      for (const el of list.children) if (el.dataset?.id) el.setAttribute('aria-selected', String(el.dataset.id === id));
+      changed();
+    },
     get defaultAccount() { return byId.get(state.def); },
   };
 }

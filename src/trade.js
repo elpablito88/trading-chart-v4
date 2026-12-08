@@ -30,16 +30,17 @@
  */
 import { fmtPrice } from './series.js';
 import { DS } from './tokens.js';
+import { ACCOUNTS } from './accounts.js';
 
 export const LOT = 10;           // GAZP: 10 акций в лоте
 export const POS_ID = 'P';       // позиция как объект торговли (выделение, шторка)
 const HIT = 16;                  // допуск попадания по линии: зона касания 32 px (±16)
 const SLOP = 4;                  // px — до этого касание линии ещё тап
 
-export const ACCS = [
-  { n: 'Мой основной счёт', bal: 928711.35 }, { n: 'Счёт ИИС', iis: true, bal: 412050.8 }, { n: '841023RG8J2', bal: 75320 },
-  { n: 'Срочный рынок', bal: 150000 }, { n: 'ИИС-3', iis: true, bal: 38900.5 }, { n: 'Валютный', bal: 20114.17 }, { n: 'Счёт для облигаций', bal: 263400 },
-];
+// счета — один список с переключателем счёта в fullscreen (src/accounts.js):
+// у торговли — видимые, в том же порядке; у каждого своя позиция
+export const ACCS = ACCOUNTS.filter((a) => !a.hidden).map((a) => ({ id: a.id, n: a.name, bal: a.value, iis: !!a.iis }));
+export const accIndex = (id) => ACCS.findIndex((a) => a.id === id);
 
 const COL = {
   tp: { fill: '#1D9169', line: '#1EA977', txt: '#3FCF98', band: 'rgba(30,169,119,', lbl: 'TP' },
@@ -241,11 +242,10 @@ export function initTrade({ chart, getSwingSeries }) {
    *  (subColor); у новой заявки — text/base/default. */
   function list() {
     const out = [];
-    // позиция: «Лонг 180 лот», цвет — в плюсе или в минусе
-    const up = pctAt(null, cur()) >= 0;
+    // позиция: «Лонг 180 лот», цвет — сторона: лонг зелёный, шорт красный
     // узкий неразрывный пробел перед ₽ — как в карусели макета
     const money = (p) => `${fmtPrice(p, 2, true)}\u202f₽`;
-    out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: up ? POSC : NEGC });
+    out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: POS.side === 'long' ? POSC : NEGC });
     // у TP / SL и выставленных заявок под ценой — ещё и лоты, как у позиции:
     // «Stop-Loss 70 лот», «Покупка 20 лот» (с черновыми правками)
     for (const lv of POS.levels) {
@@ -703,18 +703,21 @@ export function initTrade({ chart, getSwingSeries }) {
   function drawPosition() {
     const y = chart.yOf(POS.entry); if (!visible(y)) return;
     const pc = pctAt(null, cur()); const up = pc >= 0;
-    const fill = up ? COL.tp.fill : COL.sl.fill;
+    // бейдж, линия и подложка — сторона позиции (лонг зелёный, шорт
+    // красный); результат в % — своим цветом: в плюсе или в минусе
+    const long = POS.side === 'long';
+    const fill = long ? COL.tp.fill : COL.sl.fill;
     const c = ctx(); c.save();
     const on = selId === POS_ID;
     if (selId && !on) c.globalAlpha *= ALERT_OTHERS;
     // выделенная позиция — подложка 8 цвета результата, как у выделенной линии
-    if (on) { c.fillStyle = (up ? TONE.pos : TONE.neg).tint; chart._roundRect(0, y - 4, chart.plotW, 8, 4); c.fill(); }
+    if (on) { c.fillStyle = (long ? TONE.pos : TONE.neg).tint; chart._roundRect(0, y - 4, chart.plotW, 8, 4); c.fill(); }
     const b = chart._badge(4, y, String(POS.lots), fill, '#FFFFFF', 12, 600, -0.12, 1);
     const s = `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%`;
     chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
     chart._roundRect(b.right + 4, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
     text(s, b.right + 4 + cw / 2, y, 9, 400, up ? COL.tp.txt : COL.sl.txt);
-    solid(b.right + cw + 6, chart.plotW, y, up ? 'rgba(30,169,119,.6)' : 'rgba(232,65,68,.6)');
+    solid(b.right + cw + 6, chart.plotW, y, long ? 'rgba(30,169,119,.6)' : 'rgba(232,65,68,.6)');
     c.restore();
   }
   function drawOrders() {

@@ -114,7 +114,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       el,
       set(k) {
         const a = ACCS[k];
-        c.querySelector('.acccell__ic').src = `assets/acc/${a.iis ? 'iis' : k === 0 ? 'wallet-star' : 'wallet'}.svg`;
+        c.querySelector('.acccell__ic').src = `assets/acc/${a.iis ? 'iis' : a.id === 'main' ? 'wallet-star' : 'wallet'}.svg`;
         c.querySelector('.acccell__n').textContent = a.n;
         c.querySelector('.acccell__b').textContent = money(a.bal ?? 0);
       },
@@ -130,7 +130,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const track = h('div', 'acccar__track');
     const dots = h('div', 'acccar__dots');
     ACCS.forEach((a, k) => {
-      const icon = a.iis ? 'iis' : k === 0 ? 'wallet-star' : 'wallet';
+      const icon = a.iis ? 'iis' : a.id === 'main' ? 'wallet-star' : 'wallet';   // main — счёт по умолчанию
       const c = h('div', 'acccell', `<img class="acccell__ic" src="assets/acc/${icon}.svg" alt=""><span class="acccell__n"></span><span class="acccell__b tnum"></span>`);
       c.querySelector('.acccell__n').textContent = a.n;
       c.querySelector('.acccell__b').textContent = money(a.bal ?? 0);
