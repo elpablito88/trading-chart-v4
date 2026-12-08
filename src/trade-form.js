@@ -6,11 +6,11 @@
  * со свичем и меню (src/menu.js); подписи под блоками.
  *
  * Что внутри — по объекту (src/trade.js, get):
- *  - TP / SL: цена срабатывания, лоты, ROI (полоса 0–150 %, как слайдер в
+ *  - TP / SL: цена активации, лоты, ROI (полоса 0–150 %, как слайдер в
  *    «.sheet v.3»), ожидаемый результат; ниже парный уровень со свичем —
  *    выключили — снимается, включили — встаёт на ROI 1 %. Позиция и счёт.
  *  - Ордер: цена, лоты, сумма; счёт.
- *  - Позиция: Take-Profit и Stop-Loss со свичами — цена срабатывания, ROI
+ *  - Позиция: Take-Profit и Stop-Loss со свичами — цена активации, ROI
  *    от входа, лоты (частичный TP / SL), ожидаемый результат; ниже карусель
  *    счетов (у каждого счёта своя позиция).
  *  - Новая заявка: сторона и тип (Лимит / Рынок), цена, лоты, сумма; TP и SL
@@ -190,7 +190,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const blocks = []; const L = {};
     for (const k of ['tp', 'sl']) {
       const sw = switchCell(KIND_LABEL[k], (on) => { set(k, on ? trade.priceFromRoi(id, k, DEF_ROI[k]) : null); onModel(); });
-      const price = priceCell('Цена срабатывания', lastPrice(), (v) => { set(k, v); onModel(); });
+      const price = priceCell('Цена активации', lastPrice(), (v) => { set(k, v); onModel(); });
       const roi = roiCell('ROI', DEF_ROI[k], trade.roiMax(id, k), (v) => { set(k, v <= 0 ? null : trade.priceFromRoi(id, k, v)); onModel(); });
       const rows = [row(price.el), row(roi.el)];
       const l = h('div', 'advlist2'); l.append(sw.el, ...rows);
@@ -268,8 +268,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const root = h('div', 'advform tradeform');
     const id = o.id; const P = trade.position;
     const f = {};
-    f.price = priceCell('Цена срабатывания', o.price ?? lastPrice(), (v) => { trade.setPrice(id, v); onModel(); });
-    f.lots = lotsCell('Кол-во, лот', o.lots, P.lots, (v) => { trade.setLots(id, v); onModel(); });
+    f.price = priceCell('Цена активации', o.price ?? lastPrice(), (v) => { trade.setPrice(id, v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, P.lots, (v) => { trade.setLots(id, v); onModel(); });
     f.roi = roiCell('ROI', Math.max(0, trade.roiOf(id, o.kind, o.price) ?? 0), trade.roiMax(id, o.kind), (v) => {
       trade.setPrice(id, v <= 0 ? null : trade.priceFromRoi(id, o.kind, v)); onModel();
     });
@@ -282,8 +282,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     f.pairSw = switchCell(KIND_LABEL[pk], (on) => {
       trade.setPair(id, { price: on ? trade.priceFromRoi(id, pk, DEF_ROI[pk]) : null }); onModel();
     });
-    f.pPrice = priceCell('Цена срабатывания', o.pair.price ?? lastPrice(), (v) => { trade.setPair(id, { price: r2(v) }); onModel(); });
-    f.pLots = lotsCell('Кол-во, лот', o.pair.lots, P.lots, (v) => { trade.setPair(id, { lots: v }); onModel(); });
+    f.pPrice = priceCell('Цена активации', o.pair.price ?? lastPrice(), (v) => { trade.setPair(id, { price: r2(v) }); onModel(); });
+    f.pLots = lotsCell('Количество', o.pair.lots, P.lots, (v) => { trade.setPair(id, { lots: v }); onModel(); });
     f.pRoi = roiCell('ROI', Math.max(0, trade.roiOf(id, pk, o.pair.price) ?? 0), trade.roiMax(id, pk), (v) => {
       trade.setPair(id, { price: v <= 0 ? null : trade.priceFromRoi(id, pk, v) }); onModel();
     });
@@ -318,7 +318,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const root = h('div', 'advform tradeform');
     const f = {};
     f.price = priceCell('Цена', o.price, (v) => { trade.setPrice(o.id, v); onModel(); });
-    f.lots = lotsCell('Кол-во, лот', o.lots, 10000, (v) => { trade.setLots(o.id, v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots(o.id, v); onModel(); });
     f.msg = msg();
     const block = h('div', 'tradeblock'); block.append(list(f.price, f.lots), f.msg);
     f.lv = levelSwitches(o.id, (k) => trade.get(o.id)?.[k] ?? null, (k, v) => trade.setOrderLevel(o.id, k, v));
@@ -340,7 +340,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const f = {};
     f.side = sideTabs((v) => { trade.setDraft({ side: v, tp: null, sl: null }); onModel(); });
     f.price = priceCell('Цена', o.price, (v) => { trade.setPrice('draft', v); onModel(); });
-    f.lots = lotsCell('Кол-во, лот', o.lots, 10000, (v) => { trade.setLots('draft', v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots('draft', v); onModel(); });
     f.msg = msg();
     const block = h('div', 'tradeblock'); block.append(list(f.price, f.lots), f.msg);
 
@@ -370,8 +370,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     for (const k of ['tp', 'sl']) {
       const set = (patch) => { trade.setPosLevel(k, patch); onModel(); };
       const sw = switchCell(KIND_LABEL[k], (on) => set({ price: on ? trade.priceFromRoi(POS_ID, k, DEF_ROI[k]) : null }));
-      const price = priceCell('Цена срабатывания', lastPrice(), (v) => set({ price: r2(v) }));
-      const lots = lotsCell('Кол-во, лот', P().lots, P().lots, (v) => set({ lots: v }));
+      const price = priceCell('Цена активации', lastPrice(), (v) => set({ price: r2(v) }));
+      const lots = lotsCell('Количество', P().lots, P().lots, (v) => set({ lots: v }));
       const roi = roiCell('ROI', DEF_ROI[k], trade.roiMax(POS_ID, k), (v) => set({ price: v <= 0 ? null : trade.priceFromRoi(POS_ID, k, v) }));
       const rows = [row(price.el), row(lots.el), row(roi.el)];
       const l = h('div', 'advlist2'); l.append(sw.el, ...rows);

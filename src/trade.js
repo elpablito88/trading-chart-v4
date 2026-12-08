@@ -226,7 +226,8 @@ export function initTrade({ chart, getSwingSeries }) {
     const out = [];
     // позиция: «Лонг 180 лот», цвет — в плюсе или в минусе
     const up = pctAt(null, cur()) >= 0;
-    const money = (p) => `${fmtPrice(p, 2, true)} ₽`;
+    // узкий неразрывный пробел перед ₽ — как в карусели макета
+    const money = (p) => `${fmtPrice(p, 2, true)}\u202f₽`;
     out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: up ? POSC : NEGC });
     for (const lv of POS.levels) {
       const p = eff(lv.id, lv).price ?? lv.price;
