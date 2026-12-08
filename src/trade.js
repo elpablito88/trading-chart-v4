@@ -8,8 +8,9 @@
  * src/trade-form.js и футер.
  *
  * Объекты (у каждого id для карусели):
- *  - TP / SL позиции: L<n>. У счёта «841023RG8J2» частичные — 2 TP и 2 SL
- *    по половине позиции (3.8). Парный уровень: TP1 ↔ SL1, TP2 ↔ SL2.
+ *  - TP / SL позиции: L<n>. В начале сессии у позиции только SL; частичные
+ *    (несколько TP / SL на части позиции) ставят сами. Парный уровень:
+ *    TP1 ↔ SL1, TP2 ↔ SL2.
  *  - Лимитные ордера: O<n>. На графике одна цена — один бейдж с числом ордеров.
  *  - Новая заявка (черновик): 'draft' — из баббла ↑ / ↓.
  *  - Позиция: 'P' — выделяется тапом по своей линии, как заявка. Своего
@@ -31,7 +32,6 @@ import { fmtPrice } from './series.js';
 import { DS } from './tokens.js';
 
 export const LOT = 10;           // GAZP: 10 акций в лоте
-const PARTIAL = 2;               // счёт с частичными TP / SL
 export const POS_ID = 'P';       // позиция как объект торговли (выделение, шторка)
 const HIT = 16;                  // допуск попадания по линии: зона касания 32 px (±16)
 const SLOP = 4;                  // px — до этого касание линии ещё тап
@@ -90,26 +90,15 @@ export function initTrade({ chart, getSwingSeries }) {
     const u = (a, b) => a + (b - a) * R();
     const long = i % 2 === 0;
     const C = cur(); const S = swing();
-    let lots = Math.round(u(2, 20)) * 10;
+    const lots = Math.round(u(2, 20)) * 10;
     const entry = r2(long ? C - S * u(0.3, 0.38) : C + S * u(0.3, 0.38));
     const lv = (kind, price, l) => ({ id: `L${++seq}`, kind, price: r2(price), lots: l });
     const away = (k) => ((k === 'tp') === long ? 1 : -1);    // TP лонга выше, шорта ниже
-    let levels;
-    if (i === PARTIAL) {
-      lots = Math.round(u(2, 8)) * 20;
-      const h = lots / 2;
-      levels = [
-        lv('tp', C + away('tp') * S * u(0.18, 0.28), h), lv('tp', C + away('tp') * S * u(0.4, 0.55), h),
-        lv('sl', entry + away('sl') * S * u(0.15, 0.22), h), lv('sl', entry + away('sl') * S * u(0.32, 0.42), h),
-      ];
-    } else {
-      levels = [lv('tp', C + away('tp') * S * u(0.2, 0.4), lots), lv('sl', entry + away('sl') * S * u(0.12, 0.3), lots)];
-    }
-    // две выставленные заявки для примера: докупка — между позицией и
-    // рынком, встречная (у лонга — продажа) — по другую сторону от рынка,
-    // ниже TP
+    // новая сессия: у позиции только стоп-лосс (TP ставят сами — «+TP»
+    // у позиции) и одна выставленная заявка — докупка между позицией и рынком
+    const levels = [lv('sl', entry + away('sl') * S * u(0.12, 0.3), lots)];
     const ord = (side, k) => ({ id: `O${++seq}`, side, price: r2(C + (side === 'buy' ? -1 : 1) * S * k), lots: Math.round(u(1, 5)) * 10 });
-    const orders = [ord(long ? 'buy' : 'sell', u(0.18, 0.21)), ord(long ? 'sell' : 'buy', u(0.1, 0.13))];
+    const orders = [ord(long ? 'buy' : 'sell', u(0.18, 0.21))];
     return { side: long ? 'long' : 'short', lots, entry, levels, orders };
   }
   function initPositions() {

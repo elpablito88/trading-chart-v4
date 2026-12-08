@@ -2848,10 +2848,9 @@ function placeInitialAlerts() {
   // сроки — случайные на каждый запуск, чтобы видеть разные состояния:
   // [начало, конец] в часах от сейчас — уже действует, ждёт активации,
   // действует несколько дней и скоро кончится
-  // по умолчанию два алерта: выше рынка и ниже — с комментарием
+  // новая сессия: один алерт выше рынка — активный (срок уже идёт)
   const list = [
     { price: last + (hi - last) * 0.6, term: [[-48, -1], [48, 144]] },
-    { price: below(0.22), comment: 'Докупить еще', term: [[-144, -48], [24, 72]] },
   ];
   for (const { price, comment, term } of list) {
     chart.alerts.push({ id: ++alertSeq, price: round2(price), paused: false, term: randomTerm(term), ...(comment ? { comment } : {}) });
