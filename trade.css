@@ -227,3 +227,6 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
    по центру блока */
 .sinput.is-cell .sinput__field { justify-content: center; }
 .sinput.is-cell .sinput__value { text-align: center; }
+
+/* «Добавить Take-Profit / Stop-Loss» в шторке позиции — частичные уровни */
+.tradeadd .advlist__label { color: var(--text-brand-default); font-weight: 500; }

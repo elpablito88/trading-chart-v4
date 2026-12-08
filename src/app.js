@@ -1789,15 +1789,18 @@ trade.onChange = () => syncToolbar({ animate: false });
 
 /** Можно ли применить: что-то поменяли и уровни со своей стороны от цены. */
 function tradeReady(o) {
+  // у позиции и её уровней — ещё и сумма лотов по TP и по SL не больше позиции
+  const lotsOk = trade.lotsOk('tp') && trade.lotsOk('sl');
   if (o.kind === 'position') {
-    return o.dirty && ['tp', 'sl'].every((k) => trade.validLevel(POS_ID, k, o[k].price));
+    return o.dirty && lotsOk && o.levels.every((l) => trade.validLevel(POS_ID, l.kind, l.price))
+      && ['tp', 'sl'].every((k) => trade.validLevel(POS_ID, k, o[k].price));
   }
   if (o.kind === 'draft') {
     return o.lots >= 1 && ['tp', 'sl'].every((k) => trade.validLevel('draft', k, o[k]));
   }
   if (!o.dirty) return false;
   if (o.kind === 'order') return o.lots >= 1;
-  return trade.validLevel(o.id, o.kind, o.price) && trade.validLevel(o.id, o.pair.kind, o.pair.price) && o.lots >= 1;
+  return lotsOk && trade.validLevel(o.id, o.kind, o.price) && trade.validLevel(o.id, o.pair.kind, o.pair.price) && o.lots >= 1;
 }
 
 function syncTradeBar(o) {
