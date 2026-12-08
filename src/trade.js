@@ -233,13 +233,15 @@ export function initTrade({ chart, getSwingSeries }) {
     // узкий неразрывный пробел перед ₽ — как в карусели макета
     const money = (p) => `${fmtPrice(p, 2, true)}\u202f₽`;
     out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: up ? POSC : NEGC });
+    // у TP / SL и выставленных заявок под ценой — ещё и лоты, как у позиции:
+    // «Stop-Loss 70 лот», «Покупка 20 лот» (с черновыми правками)
     for (const lv of POS.levels) {
-      const p = eff(lv.id, lv).price ?? lv.price;
-      out.push({ id: lv.id, price: p, label: money(p), sub: KIND_LABEL[lv.kind], subColor: lv.kind === 'tp' ? POSC : NEGC });
+      const e = eff(lv.id, lv); const p = e.price ?? lv.price;
+      out.push({ id: lv.id, price: p, label: money(p), sub: `${KIND_LABEL[lv.kind]} ${e.lots} лот`, subColor: lv.kind === 'tp' ? POSC : NEGC });
     }
     for (const o of POS.orders) {
-      const p = eff(o.id, o).price;
-      out.push({ id: o.id, price: p, label: money(p), sub: o.side === 'buy' ? 'Покупка' : 'Продажа', subColor: o.side === 'buy' ? POSC : NEGC });
+      const e = eff(o.id, o); const p = e.price;
+      out.push({ id: o.id, price: p, label: money(p), sub: `${o.side === 'buy' ? 'Покупка' : 'Продажа'} ${e.lots} лот`, subColor: o.side === 'buy' ? POSC : NEGC });
     }
     if (draft) {
       const p = draft.type === 'market' ? cur() : draft.price;
