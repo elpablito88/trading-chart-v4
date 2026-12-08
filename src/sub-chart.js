@@ -264,7 +264,7 @@ export class SubChart {
       ctx.lineTo(W, y);
     }
     ctx.stroke();
-    c._vGrid(top, top + H);
+    if (c.look.grid) c._vGrid(top, top + H);
 
     if (d.res) this._drawSeries(c);
 

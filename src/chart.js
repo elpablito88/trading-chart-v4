@@ -379,8 +379,34 @@ export const M = {
   // slider», 4557:47103): свечи не заходят под легенду индикаторов и
   // полосу слайдера — внутренние отступы 56 вместо 30
   padFine: 56,
+  // fullscreen (Figma Chart.FullScreen.Mobile, 6128:242612): сверху шапка с
+  // тикером, котировкой и легендой — отступы в авто-режиме 96 и 48
+  padFullTop: 96,
+  padFullBottom: 48,
+  // шапка fullscreen — строка тикера и счёта (Chart head → Ticker 32): под
+  // ней сплошной фон, от её низа Fade 64 bg/base/tertiary → прозрачный;
+  // котировка и OHLC лежат уже поверх фейда
+  fullHeadH: 32,
+  headFadeH: 64,
+  // горизонтальный режим (Figma FullScreen.Landscape, 6133:403910): шапка
+  // без заливки, Fade 64 от самого верха экрана, отступы 64 и 30; слева —
+  // safe zone под Dynamic Island (56): график под ней виден, а бейдж
+  // позиции, легенда и шапка начинаются от неё (Chart head x 56,
+  // Line.Position → Frame x 56)
+  padLandTop: 64,
+  padLandBottom: 30,
+  landSafeL: 56,
+  landSafeLFlip: 20,    // телефон повернули вырезом вправо — слева выреза нет
+  landSafeLAndroid: 16, // Android: под safe zone не отступаем, 16 со всех сторон
   volumeH: 64,
-  rightGap: 52,         // от центра последней свечи до шкалы — 48 от её края при шаге 11
+  // Отступ справа в свечах («Настройки графика», как rightOffset у
+  // TradingView): поле rightBase до шкалы + rightBars шагов свечи. Основа —
+  // так, чтобы 3 свечи по умолчанию при шаге 11 дали 52 от центра последней
+  // свечи до шкалы, как в макете (48 от её края). Больше rightMax ширины
+  // области отступ не растёт — как на вебе
+  rightBars: 3,
+  rightBase: 52 - 3 * 11,
+  rightMax: 0.9,
   futureEdge: 48,       // сдвиг в будущее: от последней свечи у левого края остаётся 48
   selDotStep: 56,       // шаг маркеров выделенного индикатора, px
   pitch: 11,
@@ -515,6 +541,14 @@ export class Chart {
     this.pitch = M.pitch;
     this.entryPrice = null;  // цена условной позиции «100»
     this.type = 'candles';   // тип графика: 'candles' | 'line' (шторка «Тип графика»)
+    // «Настройки графика» (src/chart-settings.js): цвета свечей и линии и
+    // что рисовать. null у цвета — цвет по умолчанию из DS
+    this.look = {
+      up: null, down: null, flat: null, upA: 1, downA: 1, flatA: 1,
+      line: null, lineA: 1, lineW: 2, lineType: 'solid',
+      priceLine: true, volume: true, grid: true, positions: true, log: false,
+      rightBars: M.rightBars,
+    };
 
     // сглаженная вертикальная шкала
     this.lo = 0;
@@ -542,8 +576,15 @@ export class Chart {
     this.indicators = [];
     // торговля на графике (src/trade.js): позиция, TP / SL, ордера, полоса заявки
     this.trade = null;
-    // настройки графика (src/chart-settings.js)
-    this.opts = { priceLine: true, volume: true, grid: true, log: false };
+    // fullscreen: full — отступы M.padFull*, фон шапки и фейд под ней;
+    // legendTop — где начинается легенда (src/app.js: под котировкой или
+    // OHLC), 0 — вне fullscreen
+    this.full = false;
+    this.legendTop = 0;
+    // горизонтальный режим (вместе с full): отступы M.padLand*, фейд от верха
+    this.land = false;
+    this.landFlip = false;   // вырез справа: слева отступ landSafeLFlip
+    this.android = false;    // Android: слева landSafeLAndroid в любую сторону
     // индикаторы отдельной панели: id → SubChart (src/sub-chart.js) — своя
     // высота и шкала у каждого; порядок секций — порядок в this.indicators
     this.subs = new Map();
@@ -719,23 +760,32 @@ export class Chart {
   // fine — точный режим слайдера (src/app.js, onScrub): отступы M.padFine
   // верхний отступ шкалы — ниже легенды индикаторов: бейджи у верхнего края
   // (TP, алерты) не ложатся на неё (Figma Proto 5: первая цена под легендой)
-  get yTop() { return this.fine ? M.padFine : Math.max(M.padTop, (this.legendBottom || 0) + 14); }
-  get yBottom() { return this.priceH - (this.fine ? M.padFine : M.padBottom); }
+  get yTop() {
+    if (this.fine) return M.padFine;
+    if (this.land) return M.padLandTop;
+    return Math.max(this.full ? M.padFullTop : M.padTop, (this.legendBottom || 0) + 14);
+  }
+  get yBottom() { return this.priceH - (this.fine ? M.padFine : this.land ? M.padLandBottom : this.full ? M.padFullBottom : M.padBottom); }
+  /** Левый край интерактивных элементов: в горизонтальном режиме — за safe zone. */
+  get safeL() {
+    if (!this.land) return 0;
+    return this.android ? M.landSafeLAndroid : this.landFlip ? M.landSafeLFlip : M.landSafeL;
+  }
 
   /** x центра свечи i. */
   xOf(i) {
     const n = this.series.length;
-    return this.plotW - M.rightGap - (n - 1 - i) * this.pitch + this.pan;
+    return this.plotW - this.rightGap - (n - 1 - i) * this.pitch + this.pan;
   }
 
   /** Дробный индекс свечи под координатой x. */
   indexAt(x) {
     const n = this.series.length;
-    return (x - this.plotW + M.rightGap + (n - 1) * this.pitch - this.pan) / this.pitch;
+    return (x - this.plotW + this.rightGap + (n - 1) * this.pitch - this.pan) / this.pitch;
   }
 
   yOf(price) {
-    if (this.opts.log && this.lo > 0) {
+    if (this.look.log && this.lo > 0) {
       const L = Math.log; const span = L(this.hi) - L(this.lo) || 1;
       return this.yTop + ((L(this.hi) - L(Math.max(price, 1e-6))) / span) * (this.yBottom - this.yTop);
     }
@@ -744,7 +794,7 @@ export class Chart {
   }
 
   priceAt(y) {
-    if (this.opts.log && this.lo > 0) {
+    if (this.look.log && this.lo > 0) {
       const L = Math.log; const span = L(this.hi) - L(this.lo) || 1;
       return Math.exp(L(this.hi) - ((y - this.yTop) / (this.yBottom - this.yTop)) * span);
     }
@@ -758,14 +808,14 @@ export class Chart {
     // pan < 0 — пустая зона справа шире 48 по умолчанию; предел — правый
     // край последней свечи в M.futureEdge от левого края графика
     const bodyW = this.pitch * M.bodyRatio;
-    const min = Math.min(0, M.futureEdge - bodyW / 2 - (this.plotW - M.rightGap));
-    const max = Math.max(0, (n - 1) * this.pitch + M.rightGap - edge);
+    const min = Math.min(0, M.futureEdge - bodyW / 2 - (this.plotW - this.rightGap));
+    const max = Math.max(0, (n - 1) * this.pitch + this.rightGap - edge);
     return { min, max };
   }
 
-  /** Ширина, в которую вписывается период: от левого края до места последней свечи. */
-  get fitWidth() {
-    return this.plotW - M.rightGap;
+  /** От центра последней свечи до шкалы цен: отступ справа при текущем шаге. */
+  get rightGap() {
+    return Math.min(M.rightBase + this.look.rightBars * this.pitch, this.plotW * M.rightMax);
   }
 
   /**
@@ -774,7 +824,12 @@ export class Chart {
    */
   fitFrom(from) {
     const count = Math.max(1, this.series.length - from);
-    this.pitch = Math.max(M.minPitch, Math.min(M.maxPitch, this.fitWidth / count));
+    // отступ сам зависит от шага: plotW = rightBase + (count + rightBars) · шаг;
+    // упёрся в предел rightMax — на свечи остаётся (1 − rightMax) ширины
+    const bars = this.look.rightBars;
+    let p = (this.plotW - M.rightBase) / (count + bars);
+    if (M.rightBase + bars * p > this.plotW * M.rightMax) p = (this.plotW * (1 - M.rightMax)) / count;
+    this.pitch = Math.max(M.minPitch, Math.min(M.maxPitch, p));
     this.pan = 0;
     this.scaleReady = false;
     this.manualScale = false;
@@ -1098,14 +1153,15 @@ export class Chart {
     ctx.beginPath();
     ctx.rect(0, 0, this.plotW, this.priceH);
     ctx.clip();
-    if (this.opts.grid) this.drawGrid(ticks);
-    if (this.opts.volume) this.drawVolume();
+    if (this.look.grid) this.drawGrid(ticks);
+    if (this.look.volume) this.drawVolume();
     if (this.type === 'line') this.drawLine();
     else this.drawCandles();
     this.drawIndicators();
     this.drawSignals();
     this.drawPriceExtremes();
-    if (!this.trade) this.drawPositionLine();
+    // своя линия позиции — только без слоя торговли (src/trade.js рисует свою)
+    if (!this.trade && this.look.positions) this.drawPositionLine();
     if (this.aim && !this.aimPane) this.drawAimLines();
     ctx.restore();
 
@@ -1116,11 +1172,15 @@ export class Chart {
     this.drawTimeline();
     // вертикаль перекрестия — одна на график и все секции
     if (this.aim) this._aimVertical();
-    if (this.opts.priceLine) this.drawLastPriceTag();
+    if (this.look.priceLine) this.drawLastPriceTag();
+    // слой торговли (позиция, заявки, новая заявка) — всегда: это суть прототипа
     if (this.trade) this.trade.drawOver();
-    else this.drawPositionPnl();
+    else if (this.look.positions) this.drawPositionPnl();
     this.drawIndicatorBadge();
     this.drawAlerts();
+    // fullscreen: фон шапки и Fade под ней — поверх графика и бейджей, но
+    // под метками перекрестия и легендой (в Figma легенда лежит над Fade)
+    if (this.full) this.drawHeadFade();
     // метки перекрестия — поверх бейджей последней цены, позиции и алертов:
     // это то, на что сейчас смотрят
     if (this.aim) this.drawAimLabels();
@@ -1129,8 +1189,32 @@ export class Chart {
     // в режиме перекрестия легенду индикаторов заменяет колонка OHLC
     // А: в режиме перекрестия легенду заменяет колонка OHLC на канве.
     // Б: OHLC — полоса над графиком (HTML), легенда остаётся.
-    if (this.aim && this.variant === 'a') this.drawOHLC();
+    // Fullscreen: OHLC в шапке (HTML) в обоих вариантах, легенда остаётся.
+    if (this.aim && this.variant === 'a' && !this.full) this.drawOHLC();
     else this.drawIndicatorLegend();
+  }
+
+  /**
+   * Fullscreen: под строкой тикера (32) — заливка bg/base/tertiary, от её
+   * низа Fade (Figma, инстанс Fade 2:5792) высотой 64 в прозрачный: под
+   * котировкой и OHLC график уже просвечивает. Во всю ширину, вместе со
+   * шкалой цен — как в макете.
+   */
+  drawHeadFade() {
+    const ctx = this.ctx;
+    // горизонтальный: заливки под тикером нет, Fade 64 — от верха экрана
+    const y0 = this.land ? 0 : M.fullHeadH;
+    if (y0) {
+      ctx.fillStyle = C.bgTertiary;
+      ctx.fillRect(0, 0, this.w, y0);
+    }
+    // прозрачный конец — тот же цвет с нулевой альфой: через rgba(0,0,0,0)
+    // середина фейда темнела бы
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + M.headFadeH);
+    g.addColorStop(0, C.bgTertiary);
+    g.addColorStop(1, `${C.bgTertiary.slice(0, 7)}00`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, this.w, M.headFadeH);
   }
 
   priceTicks() {
@@ -1212,11 +1296,16 @@ export class Chart {
     const bodyW = Math.max(1, this.pitch * M.bodyRatio);
     const wickW = Math.max(1 / this.dpr, Math.min(1, bodyW * 0.18));
     const s = this.series;
+    const L = this.look;
+    const cUp = L.up ?? C.grow;
+    const cDown = L.down ?? C.fall;
+    const cFlat = L.flat ?? C.neutral;
 
     for (let i = from; i <= to; i++) {
       const up = s.c[i] > s.o[i];
       const flat = s.c[i] === s.o[i];
-      ctx.fillStyle = flat ? C.neutral : up ? C.grow : C.fall;
+      ctx.fillStyle = flat ? cFlat : up ? cUp : cDown;
+      ctx.globalAlpha = flat ? L.flatA : up ? L.upA : L.downA;
 
       const cx = this.xOf(i);
       const yH = this.yOf(s.h[i]);
@@ -1231,6 +1320,7 @@ export class Chart {
       const bh = Math.max(Math.abs(yC - yO), 1);
       ctx.fillRect(cx - bodyW / 2, top, bodyW, bh);
     }
+    ctx.globalAlpha = 1;
   }
 
   /**
@@ -1241,11 +1331,16 @@ export class Chart {
     const ctx = this.ctx;
     const { from, to } = this.visibleRange();
     const s = this.series;
+    const L = this.look;
     ctx.save();
-    ctx.strokeStyle = C.textBase;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = L.line ?? C.textBase;
+    ctx.globalAlpha = L.lineA;
+    ctx.lineWidth = L.lineW;
     ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+    // пунктиры — те же, что у линий индикаторов (DASHES)
+    const dash = DASHES[L.lineType] ?? [];
+    ctx.lineCap = dash.length ? 'butt' : 'round';
+    ctx.setLineDash(dash.map((x) => x * L.lineW));
     ctx.beginPath();
     for (let i = from; i <= to; i++) {
       const x = this.xOf(i);
@@ -1270,16 +1365,24 @@ export class Chart {
     const n = s.length;
     const price = s.c[n - 1];
     const text = fmtPrice(price, 2);
-    // у линейного графика бейдж нейтральный: data/graph/default, текст
-    // text/inverse/default (Line chart → Line.Price), у свечей — цвет свечи
+    // Цвет — от ряда: у линейного графика цвет линии (по умолчанию
+    // data/graph/default, текст text/inverse/default — Line chart →
+    // Line.Price), у свечей — цвет последней свечи (рост, падение, нейтральная
+    // — как в drawCandles; по умолчанию текст text/ondark). Цвет сменили в
+    // «Настройках графика» — текст text/onlight или text/ondark, какой
+    // контрастнее (onColor, как у тегов легенды)
+    const L = this.look;
     const line = this.type === 'line';
-    const color = line ? C.textBase : s.c[n - 1] >= s.o[n - 1] ? C.grow : C.fall;
+    const kind = line ? 'line' : s.c[n - 1] > s.o[n - 1] ? 'up' : s.c[n - 1] === s.o[n - 1] ? 'flat' : 'down';
+    const base = { line: C.textBase, up: C.grow, down: C.fall, flat: C.neutral }[kind];
+    const color = L[kind] ?? base;
+    const ink = L[kind] ? onColor(color) : line ? C.textInverse : C.textOnDark;
     const y = Math.max(11, Math.min(this.priceH - 11, this.yOf(price)));
     const total = CAP_W + this._badgeContentW(text, 9, 400, 0.054) + ARROW_W;
     const left = this.w - 2 - total;
 
     this._dashed(0, y, left, y, color, [1, 2]);
-    this._badge(left, y, text, color, line ? C.textInverse : C.textOnDark, 9, 400, 0.054, -1);
+    this._badge(left, y, text, color, ink, 9, 400, 0.054, -1);
   }
 
   drawPositionLine() {
@@ -1288,7 +1391,8 @@ export class Chart {
     if (y < -20 || y > this.priceH + 20) return;
 
     // бейдж слева (Figma: pl-4), затем pl-2 и пунктир до правого края
-    const b = this._badge(4, y, '100', C.grow, C.textOnDark, 12, 600, -0.12, 1);
+    // в горизонтальном — от safe zone (Line.Position → Frame x 56, бейдж +2)
+    const b = this._badge(this.land ? this.safeL + 2 : 4, y, '100', C.grow, C.textOnDark, 12, 600, -0.12, 1);
     this._dashed(b.right + 2, y, this.plotW, y, C.grow, [1, 1]);
   }
 
@@ -2403,12 +2507,15 @@ export class Chart {
     // py 2 — строки по 20.
     const b = this.variant === 'b';
     const rowH = 16;
-    let y = (b ? 6 : 8) + (this.legendOffset || 0);
+    // в fullscreen легенда — под шапкой (Main Indicator на y 60 / 80); вне
+    // его — под строкой OHLC (legendOffset, src/app.js)
+    let y = (b ? 6 : 8) + (this.full ? this.legendTop : (this.legendOffset || 0));
     this._font(500, 11, -0.055);
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
     for (const row of rows) {
-      let x = 16;
+      // горизонтальный: Main Indicator → Indicator group x 56
+      let x = this.land ? this.safeL : 16;
       for (const d of row.items) {
         const name = this.indicatorName(d);
         const v = d.values ? d.values[idx] : NaN;
@@ -2441,7 +2548,8 @@ export class Chart {
         const contentW = d.hidden ? nameW + 2 + 16 : bare ? nameW : nameW + nameGap + valueW;
         const w = contentW + 4;
         // не влезает в строку — переносим, чтобы бейджи не уходили под шкалу
-        if (x > 16 && x + w > this.plotW - 8) { x = 16; y += rowH + (b ? 4 : 2); }
+        const x0 = this.land ? this.safeL : 16;
+        if (x > x0 && x + w > this.plotW - 8) { x = x0; y += rowH + (b ? 4 : 2); }
 
         const selected = this.legendAllSelected || d.id === this.selectedIndicatorId;
         let textColor = d.color;
@@ -2545,9 +2653,11 @@ export class Chart {
     });
     // раскладка снизу вверх: нижняя строка — у низа графика (−4 −2)
     const rows = [[]];
-    let x = 16;
+    // теги скрытых секций — тоже от safe zone в горизонтальном
+    const x0 = this.land ? this.safeL : 16;
+    let x = x0;
     for (const it of items) {
-      if (x > 16 && x + it.w > this.plotW - 8) { rows.push([]); x = 16; }
+      if (x > x0 && x + it.w > this.plotW - 8) { rows.push([]); x = x0; }
       it.x = x;
       rows[rows.length - 1].push(it);
       x += it.w + 4;

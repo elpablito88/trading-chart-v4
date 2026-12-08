@@ -639,15 +639,25 @@ export class SliderInput {
     void this.el.offsetWidth;
     this.el.style.transition = '';
     // ...и одним движением растёт во всю ширину экрана с отступами
-    // (переход — у .sinput.is-scrubbing)
-    const sr = (this.el.closest('.screen') ?? document.documentElement).getBoundingClientRect();
+    // (переход — у .sinput.is-scrubbing). В горизонтальном режиме шторка —
+    // окно сбоку, и полоса растёт только до ширины его полей (те же
+    // FINE_INSET от краёв окна, без отступа под вырез справа): у настроек
+    // индикатора 360, у настроек графика 337 — не уходит за окно
+    const screen = this.el.closest('.screen');
+    const sr = (screen ?? document.documentElement).getBoundingClientRect();
+    const side = screen?.classList.contains('is-landscape') ? this.el.closest('.charttb.is-sheet, .chartset__panel') : null;
+    let box = sr;
+    if (side) {
+      const b = side.getBoundingClientRect();
+      box = new DOMRect(b.left, b.top, b.width - (parseFloat(getComputedStyle(side).paddingRight) || 0), b.height);
+    }
     this.el.classList.add('is-scrubbing', 'is-lifted');
-    this.el.style.left = `${sr.left + FINE_INSET - o.left}px`;
-    this.el.style.width = `${sr.width - FINE_INSET * 2}px`;
+    this.el.style.left = `${box.left + FINE_INSET - o.left}px`;
+    this.el.style.width = `${box.width - FINE_INSET * 2}px`;
     this._measureBadge();
     // палец, ручка и края с самоходом считаются от полосы, какой она станет
     g.home = r;
-    g.rect = new DOMRect(sr.left + FINE_INSET, r.top, sr.width - FINE_INSET * 2, r.height);
+    g.rect = new DOMRect(box.left + FINE_INSET, r.top, box.width - FINE_INSET * 2, r.height);
     g.bounds = sr;   // экран — предел хода полосы по Y
   }
 

@@ -101,61 +101,6 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 .tradeseg__btn.is-pos[aria-checked="true"] { background: var(--bg-positive-default); color: #fff; }
 .tradeseg__btn.is-neg[aria-checked="true"] { background: var(--bg-negative-default); color: #fff; }
 
-/* слайдер высоты графика (src/chart-settings.js) */
-.tsld { position: relative; height: 40px; margin: 0 2px; cursor: pointer; touch-action: none; outline: none; }
-.tsld__tr, .tsld__fl { position: absolute; left: 0; top: 19px; height: 2px; border-radius: 2px; }
-.tsld__tr { right: 0; background: var(--alpha-base-72); }
-.tsld__fl { background: var(--bg-brand-default); }
-.tsld__kn {
-  position: absolute; top: 8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%;
-  background: var(--bg-brand-default); box-shadow: 0 0 0 2px var(--bg-base-default), 0 2px 6px rgba(0, 0, 0, .35);
-  transition: transform .12s;
-}
-.tsld.is-drag .tsld__kn { transform: scale(1.12); }
-.tsld:focus-visible .tsld__kn { box-shadow: 0 0 0 2px var(--bg-base-default), 0 0 0 4px var(--bg-brand-default); }
-
-/* ── Настройки графика (Chart.Settings.Mobile) ───────────────── */
-.setsheet__reset {
-  position: absolute; left: 12px; top: 20px; height: 32px; padding: 0 6px; border-radius: 8px;
-  color: var(--text-brand-default); font-size: 17px; line-height: 22px; letter-spacing: -.4px;
-}
-.setsheet__reset:disabled { color: var(--text-disabled-default); cursor: default; }
-.settabs { flex: none; display: flex; margin: 0 16px; height: 44px; }
-.settabs button { flex: 1; position: relative; color: var(--text-base-secondary); font-size: 15px; font-weight: 500; line-height: 20px; }
-.settabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--alpha-base-56); }
-.settabs button.is-active { color: var(--text-base-default); }
-.settabs button.is-active::after { height: 2px; background: var(--bg-brand-hover); }
-.setsheet { padding-top: 16px; }
-#setSheet .sheet__panel { height: min(754px, calc(100% - var(--sb-h))); transition: transform var(--tb-out) var(--tb-ease), background .25s; }
-#setSheet.is-open .sheet__panel { transition: transform var(--tb-in) var(--tb-ease), background .25s; }
-.scard { margin-bottom: 16px; border-radius: 16px; background: var(--bg-base-default); transition: opacity .2s; }
-.scard.is-pad { padding: 16px; }
-.sstep { display: flex; align-items: center; gap: 8px; }
-.sstep + .sstep { margin-top: 16px; }
-.sstep__box { flex: 1; height: 48px; padding: 5px 16px; border-radius: 12px; background: var(--bg-base-elevated); display: flex; flex-direction: column; justify-content: center; }
-.sstep__box span { font-size: 11px; line-height: 14px; color: var(--text-base-secondary); }
-.sstep__box b { font-weight: 400; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.sstep button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: 4px; border-radius: 8px; background: var(--bg-base-elevated); color: var(--icon-base-default); }
-.sstep button:active { background: var(--alpha-base-56); }
-.sstep button:disabled { opacity: .35; cursor: default; }
-.shrow { display: flex; justify-content: space-between; align-items: baseline; }
-.shrow span { font-size: 14px; line-height: 20px; color: var(--text-base-secondary); }
-.shrow b { font-weight: 500; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.shrow + .tsld { margin-top: 4px; }
-.sswr { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 16px; border-bottom: .5px solid var(--alpha-base-56); cursor: pointer; }
-.sswr:last-child { border-bottom: 0; }
-.sswr span { font-size: 17px; line-height: 22px; letter-spacing: -.4px; }
-.sswr .switch { flex: none; }
-.sempty { padding: 24px 16px; font-size: 14px; line-height: 20px; color: var(--text-base-secondary); text-align: center; }
-/* пока тянут слайдер высоты, шторка прозрачная — видно, как растёт график */
-#setSheet.is-peek .sheet__scrim { opacity: 0 !important; }
-#setSheet.is-peek .sheet__panel { background: transparent; box-shadow: none; }
-#setSheet.is-peek .scard:not(.is-height),
-#setSheet.is-peek .sheet__nav,
-#setSheet.is-peek .settabs,
-#setSheet.is-peek .charttb__home { opacity: 0; }
-#setSheet.is-peek .scard.is-height { box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
-
 /* ── Превью на компьютере: экран iPhone 17 ──────────────────────
    402 × 874 pt, углы 62, рамка корпуса. На телефоне (.is-device) экран
    по-прежнему во весь вьюпорт. Окно ниже 874 + поля — экран ниже, но той
@@ -196,35 +141,6 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
   .screen:not(.is-device) .charttb { position: absolute; max-width: none; }
   .screen:not(.is-device) .toast { position: absolute; }
 }
-
-/* ── Полноэкранный график (Figma Proto 5, «Full screen») ──────
-   Сверху — тикер и OHLC (16 по бокам, ряды 16 через 4, 12 Medium);
-   панель инструментов — под графиком, над периодами. */
-.fshead { display: none; padding: 8px 16px 12px; }
-.screen.is-fs .fshead { display: block; }
-.screen.is-fs :is(.header__frozen .navbar, .quote, .tabbar, .tradepanel, .header__glow) { display: none; }
-.screen.is-fs .chartpanel { order: 2; }
-.screen.is-fs .rangespan { order: 3; margin-bottom: var(--home-h); }
-.screen.is-fs .chart { order: 1; }
-.screen.is-fs .header, .screen.is-fs .fshead { order: 0; }
-.fshead__ticker {
-  display: flex; align-items: center; gap: 6px; height: 20px; margin-bottom: 10px;
-  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-base-secondary);
-}
-.fshead__ticker b { font-weight: 600; color: var(--text-base-default); }
-.fshead__sym, .fshead__sym svg { width: 16px; height: 16px; display: block; }
-.fshead__live {
-  width: 12px; height: 12px; border-radius: 50%; background: var(--alpha-base-8, rgba(255,255,255,.08));
-  position: relative;
-}
-.fshead__live::after {
-  content: ""; position: absolute; left: 4px; top: 3px;
-  border-left: 5px solid var(--text-positive-default); border-top: 3px solid transparent; border-bottom: 3px solid transparent;
-}
-.fshead__ohlc.ohlcbar { position: static; display: flex; padding: 0; background: none; gap: 24px; font-size: 13px; }
-/* шторка выделения в полноэкранном режиме закрывает и панель инструментов */
-.screen.is-fs .chartpanel { transition: opacity var(--tb-panels-in) ease-out var(--tb-panels-delay); }
-.screen.is-fs.is-selecting .chartpanel { opacity: 0; pointer-events: none; transition: opacity var(--tb-panels-out) ease-in; }
 
 /* ── Вариант v.4 (FTD-31941 «Выставление лимитной заявки») ───── */
 /* карусель заявок: название цветом стороны, цена строкой ниже
@@ -302,7 +218,7 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 .ohlcrow em { font-style: normal; color: var(--text-base-secondary); }
 .ohlcrow .is-up { color: var(--text-positive-default); }
 .ohlcrow .is-down { color: var(--text-negative-default); }
-.screen.is-fs .ohlcrow { display: none; }
+.screen.is-fullscreen .ohlcrow { display: none; }   /* в fullscreen OHLC — в шапке */
 .acccar__track { cursor: grab; -webkit-user-select: none; user-select: none; }
 .acccar__track.is-drag { cursor: grabbing; scroll-snap-type: none; }
 .acccell__ic { pointer-events: none; -webkit-user-drag: none; }

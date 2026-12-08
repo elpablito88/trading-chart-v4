@@ -283,6 +283,8 @@ export function initStyleSheet({ root }) {
   let swipe = null;
   panel.addEventListener('pointerdown', (e) => {
     if (track.contains(e.target) || e.target === opInput) return;
+    // окно прокручивается (горизонтальный режим) — смахивают только за шапку
+    if (panel.scrollHeight > panel.clientHeight && !nav.contains(e.target)) return;
     swipe = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: performance.now(), v: 0, active: false };
   });
   window.addEventListener('pointermove', (e) => {

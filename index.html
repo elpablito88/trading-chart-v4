@@ -121,30 +121,6 @@
   </header>
 
   <!-- ─────────── Tabbar (56) ─────────── -->
-  <!-- Полноэкранный график (Figma Proto 5, «Full screen»): вместо шапки —
-       тикер и OHLC последней свечи (под перекрестием — свечи под ним) -->
-  <div class="fshead" id="fsHead">
-    <div class="fshead__ticker"><span class="fshead__sym" data-icon="symbol"></span><b>GAZP</b><span class="fshead__live"></span><span>MOEX</span></div>
-    <div class="fshead__ohlc ohlcbar">
-      <div class="ohlcbar__col">
-        <span class="ohlcbar__row"><i>O</i><b class="tnum" data-k="o"></b></span>
-        <span class="ohlcbar__row"><i>C</i><b class="tnum" data-k="c"></b></span>
-      </div>
-      <div class="ohlcbar__col">
-        <span class="ohlcbar__row"><i>H</i><b class="tnum" data-k="h"></b></span>
-        <span class="ohlcbar__row"><i>L</i><b class="tnum" data-k="l"></b></span>
-      </div>
-      <div class="ohlcbar__col">
-        <span class="ohlcbar__row"><b class="tnum" data-k="abs"></b></span>
-        <span class="ohlcbar__row"><b class="tnum" data-k="pct"></b></span>
-      </div>
-      <div class="ohlcbar__col">
-        <span class="ohlcbar__row"><i>V</i><b class="tnum" data-k="v"></b></span>
-        <span class="ohlcbar__row"><i class="tnum" data-k="date"></i></span>
-      </div>
-    </div>
-  </div>
-
   <nav class="tabbar" id="tabbar">
     <div class="tabbar__scroll">
       <button class="tab" type="button">Обзор</button>
@@ -170,8 +146,8 @@
     <button class="tool-btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add"></button>
     <button class="tool-btn" type="button" aria-label="Паттерны" data-icon="chart-pattern"></button>
     <button class="tool-btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
-    <button class="tool-btn" type="button" aria-label="Настройки" data-icon="slider-horizontal" data-set-btn></button>
-    <button class="tool-btn" type="button" aria-label="Во весь экран" data-icon="maximize"></button>
+    <button class="tool-btn" type="button" aria-label="Настройки" data-icon="slider-horizontal" data-settings-btn></button>
+    <button class="tool-btn" type="button" aria-label="Во весь экран" data-icon="maximize" data-fs-btn></button>
   </div>
 
   <!-- Вариант Б: Chart Panel (Figma Proto 3, 1722:151969) — 56, pl 16, pr 12,
@@ -185,9 +161,9 @@
         <button class="cp-btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add"></button>
         <button class="cp-btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
         <button class="cp-btn" type="button" aria-label="Добавить" data-icon="plus-circle"></button>
-        <button class="cp-btn" type="button" aria-label="Настройки" data-icon="gear" data-set-btn></button>
+        <button class="cp-btn" type="button" aria-label="Настройки" data-icon="gear" data-settings-btn></button>
       </div>
-      <button class="cp-btn" type="button" aria-label="Во весь экран" data-icon="maximize" id="fsBtn"></button>
+      <button class="cp-btn" type="button" aria-label="Во весь экран" data-icon="maximize" data-fs-btn></button>
     </div>
     <!-- OHLC (Figma 1608:84096): колонки O/C, H/L, изменение, V/дата -->
     <div class="ohlcbar" id="ohlcBar" aria-live="off">
@@ -230,6 +206,57 @@
       <span class="watermark__flame" data-icon="finam-flame"></span>
     </div>
 
+    <!-- Fullscreen: Chart head (Figma Chart.FullScreen.Mobile, 6128:243057) —
+         тикер и счёт, под ними котировка; в режиме перекрестия котировку
+         сменяет OHLC (Chart.FullScreen.Tracking, 6128:245339). Легенда
+         индикаторов — на канве ниже шапки, фон шапки и фейд под ней — тоже
+         на канве (src/chart.js, drawHeadFade). Бейдж счёта открывает шторку
+         счетов (src/accounts.js). -->
+    <div class="fshead" id="fsHead">
+      <div class="fshead__ticker">
+        <button class="fsbadge" type="button" aria-label="Инструмент" data-stub>
+          <span class="fsbadge__icon" data-icon="symbol-16"></span>
+          <span class="fsbadge__text">GAZP</span>
+          <span class="fsbadge__arrow" data-icon="chevron-up-down-16"></span>
+        </button>
+        <button class="fsbadge is-account" type="button" aria-label="Счёт" data-account-btn>
+          <span class="fsbadge__icon" data-icon="wallet"></span>
+          <span class="fsbadge__text" data-account-name>КЛФ-423953</span>
+          <span class="fsbadge__arrow" data-icon="chevron-up-down-16"></span>
+        </button>
+      </div>
+      <div class="fshead__price">
+        <div class="fsquote" id="fsQuote">
+          <span class="fsquote__status" data-icon="exch-open-12"></span>
+          <span class="fsquote__last tnum" id="fsPrice">0,00&thinsp;₽</span>
+          <span class="fsquote__chg">
+            <span class="tnum" id="fsChAbs">+0,00&thinsp;₽</span>
+            <span class="fsquote__pct tnum" id="fsChPct">(0,00%)</span>
+          </span>
+        </div>
+      </div>
+      <div class="ohlcbar ohlcbar--fs" aria-live="off">
+        <div class="ohlcbar__col">
+          <span class="ohlcbar__row"><i>O</i><b class="tnum" data-k="o"></b></span>
+          <span class="ohlcbar__row"><i>C</i><b class="tnum" data-k="c"></b></span>
+        </div>
+        <div class="ohlcbar__col">
+          <span class="ohlcbar__row"><i>H</i><b class="tnum" data-k="h"></b></span>
+          <span class="ohlcbar__row"><i>L</i><b class="tnum" data-k="l"></b></span>
+        </div>
+        <div class="ohlcbar__col">
+          <span class="ohlcbar__row"><b class="tnum" data-k="abs"></b></span>
+          <span class="ohlcbar__row"><b class="tnum" data-k="pct"></b></span>
+        </div>
+        <div class="ohlcbar__col">
+          <span class="ohlcbar__row"><i>V</i><b class="tnum" data-k="v"></b></span>
+          <span class="ohlcbar__row"><i class="tnum" data-k="date"></i></span>
+        </div>
+      </div>
+    </div>
+    <!-- Dismiss Button (6128:243138): 40, в 16 от правого края у верха графика -->
+    <button class="sheet__close fsclose" type="button" id="fsClose" aria-label="Выйти из полноэкранного режима" data-icon="dismiss"></button>
+
     <div class="bubble" id="bubble" aria-hidden="true">
       <!-- Chart.Bubble.Mobile (Figma 608:82394): ↑ ↓ | алерт, рисование;
            стекло, хвостик к перекрестию -->
@@ -267,6 +294,52 @@
       <button class="trade-btn is-sell" type="button">Продать</button>
     </div>
     <span class="tradepanel__slider" data-icon="slider-indicator"></span>
+  </div>
+
+  <!-- ─────────── Fullscreen: Toolbar (Figma «Fullscreen toolbar», 6135:652701) ───────────
+       Две страницы, меняются горизонтальным свайпом (src/fs-bar.js):
+       0 — график (Toolbar 6128:244112): таймфрейм, тип / рисование / fx, настройки;
+       1 — торговля (Trade 6128:243981): купить, счёт, продать.
+       Центральные плашки едут лентой внутри середины, боковые кнопки меняются
+       на месте — сжимаются, гаснут и вырастают уже другими. -->
+  <div class="fsbar" id="fsBar">
+    <div class="fsbar__row">
+      <div class="fsbar__slot is-left" data-page="0">
+        <div class="fsbar__group is-tf"><button class="fsbar__tf" type="button" data-tf-btn>H1</button></div>
+      </div>
+      <div class="fsbar__slot is-left" data-page="1">
+        <button class="fsbar__trade is-buy" type="button" aria-label="Купить" data-icon="arrow-up"></button>
+      </div>
+
+      <div class="fsbar__mid">
+        <div class="fsbar__track" id="fsTrack">
+          <div class="fsbar__page" data-page="0">
+            <div class="fsbar__group">
+              <button class="tbb__btn" type="button" aria-label="Тип графика" data-icon="chart-candle" data-type-btn></button>
+              <button class="tbb__btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add" data-stub></button>
+              <button class="tbb__btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
+            </div>
+          </div>
+          <div class="fsbar__page" data-page="1">
+            <!-- Account.Cell.Mobile (6000:35519): длинное имя — с многоточием
+                 и Fade справа («Overflow», 6128:244343) -->
+            <button class="fsacct" type="button" aria-label="Счёт" data-account-btn>
+              <span class="fsacct__icon" data-icon="wallet"></span>
+              <span class="fsacct__name" data-account-name>КЛФ-423953</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="fsbar__slot is-right" data-page="0">
+        <div class="fsbar__group"><button class="tbb__btn" type="button" aria-label="Настройки" data-icon="gear" data-settings-btn></button></div>
+      </div>
+      <div class="fsbar__slot is-right" data-page="1">
+        <button class="fsbar__trade is-sell" type="button" aria-label="Продать" data-icon="arrow-down"></button>
+      </div>
+    </div>
+    <!-- Slider indicator (2447:98584): 28 × 2, точки 16 и 8 через 4 -->
+    <span class="fsbar__dots" aria-hidden="true"><i></i><i></i></span>
   </div>
 
   <!-- ─────────── Chart toolbar ─────────── -->
@@ -427,22 +500,6 @@
       </div>
       <!-- Б: прозрачность — Slider-Input без ввода (src/slider-input.js) -->
       <div class="palette__line"><div id="opSliderMount" hidden></div></div>
-    </div>
-  </div>
-
-  <!-- ─────────── Настройки графика: Chart.Settings.Mobile (FTD-31941).
-       Содержимое — src/chart-settings.js -->
-  <div class="sheet" id="setSheet" aria-hidden="true">
-    <div class="sheet__scrim" data-sheet-close></div>
-    <div class="sheet__panel" role="dialog" aria-label="Настройки графика">
-      <div class="sheet__nav">
-        <button class="setsheet__reset" type="button" data-cs-reset>Сбросить</button>
-        <span class="sheet__title">Настройки</span>
-        <button class="sheet__close" type="button" aria-label="Закрыть" data-sheet-close data-icon="dismiss"></button>
-      </div>
-      <div class="settabs" role="tablist"><button type="button" role="tab" data-t="set" class="is-active" aria-selected="true">Настройки</button><button type="button" role="tab" data-t="sty" aria-selected="false">Стили</button></div>
-      <div class="sheet__body setsheet" id="setBody"></div>
-      <div class="charttb__home"><span></span></div>
     </div>
   </div>
 

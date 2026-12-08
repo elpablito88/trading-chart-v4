@@ -81,6 +81,8 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   const trackEl = addSheet.querySelector('.indpager__track');
   const chartTabEl = $('#indTabChart');
   const footEl = addSheet.querySelector('.indfoot');
+  const addPanelEl = addSheet.querySelector('.sheet__panel');
+  const addHomeEl = addSheet.querySelector('.sheet__panel > .charttb__home');
   const searchEl = $('#indSearch');
   const clearEl = $('#indSearchClear');
   const bodyEl = $('#addIndBody');
@@ -119,16 +121,21 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
      и держится короче. */
   let snackTimer = 0;
   function snackbar(text, action = null, { dismissible = false } = {}) {
-    // над нижней панелью: тулбар выделения, если открыт, иначе период; при
+    // над нижней панелью: тулбар выделения, если открыт, иначе период (в
+    // fullscreen периода нет — нижний тулбар fullscreen); при
     // открытой шторке «Добавить индикатор» — над её футером, при
     // расширенных настройках — так же внизу, над их Action bar (сама шторка
     // — это тулбар, над ним снекбар улетал бы к её верху)
     const screen = $('#screen').getBoundingClientRect();
     const tb = $('#chartToolbar');
-    const anchor = addSheet.classList.contains('is-open')
+    // горизонтальный: тулбары — колонкой справа, снизу только шкала времени —
+    // снекбар над ней: Timeline 32 + 8 (якорь 28, ниже прибавится 12)
+    const land = $('#screen').classList.contains('is-landscape');
+    const anchor = land ? screen.bottom - 28 : addSheet.classList.contains('is-open')
       ? addSheet.querySelector(footEl.classList.contains('is-off') ? '.sheet__panel > .charttb__home' : '.indfoot').getBoundingClientRect().top
       : tb.classList.contains('is-sheet') ? tb.querySelector('.advfoot').getBoundingClientRect().top
-        : tb.classList.contains('is-open') ? screen.bottom - tb.offsetHeight : $('.rangespan').getBoundingClientRect().top;
+        : tb.classList.contains('is-open') ? screen.bottom - tb.offsetHeight
+          : ($('.rangespan').offsetParent ? $('.rangespan') : $('#fsBar')).getBoundingClientRect().top;
     snackEl.style.setProperty('--snack-bottom', `${Math.round(screen.bottom - anchor + 12)}px`);
     snackEl.innerHTML = `<span class="snackbar__msg">${esc(text)}</span>`
       + (action ? `<button class="snackbar__btn" type="button">${esc(action.label)}</button>` : '');
@@ -253,7 +260,7 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
     // справка — только на «Избранном»
     const help = tab === 'fav' && !searching;
     footEl.classList.toggle('is-off', !help);
-    footEl.parentElement.classList.toggle('has-help', help);   // панель шторки
+    addPanelEl.classList.toggle('has-help', help);
     if (!sliding) {
       bodyEl.hidden = onChart;
       chartPaneEl.hidden = !onChart;
@@ -265,6 +272,17 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
     // лента фильтров не прыгает в начало после выбора
     const chips = bodyEl.querySelector('.indchips');
     if (chips) chips.scrollLeft = chipsLeft;
+    placeFoot();
+  }
+
+  /* Горизонтальный режим: футер не прибит к низу, а идёт за списком —
+     переезжает в конец тела каталога (innerHTML его оттуда выкидывает,
+     поэтому ставим заново после каждой отрисовки); в портрете — обратно
+     поверх списка, над Home Indicator */
+  function placeFoot() {
+    if ($('#screen').classList.contains('is-landscape')) {
+      if (bodyEl.lastElementChild !== footEl) bodyEl.append(footEl);
+    } else if (footEl.parentElement !== addPanelEl) addHomeEl.before(footEl);
   }
 
   // содержимое каталога для вкладки t — и для своей панели, и для соседней,
@@ -1228,6 +1246,6 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
   return {
     addDefaults,
     openCatalog, openManager, openLegendMenu, openDeleteMenu, openHideMenu, snackbar, dismissSnackbar,
-    duplicate, resetIndicator, isFav, toggleFav,
+    duplicate, resetIndicator, isFav, toggleFav, placeFoot,
   };
 }

@@ -168,7 +168,7 @@
 
 :root {
   /* метка сборки — читается панелью диагностики */
-  --build: "2026-12-02 11:16 UTC";
+  --build: "2026-12-07 12:49 UTC";
 
   /* Цвета — роли DS из блока ds-tokens выше (--bg-base-default,
      --alpha-base-16…). Здесь только то, чего в DS нет: имена и значения —
@@ -176,6 +176,15 @@
   --bg-base-active:      #373740;                 /* bg/base/active: pressed ячеек и карточек */
   --bg-opacity-default:  rgba(39, 39, 47, .56);   /* bg/opacity/default */
   --bg-glass-default:    rgba(39, 39, 47, .80);   /* bg/glass/default */
+  --bg-glass-tertiary:   rgba(26, 26, 31, .80);   /* bg/glass/tertiary: теги шапки fullscreen */
+  --bg-glass-secondary:  rgba(32, 32, 39, .80);   /* bg/glass/secondary: перетаскиваемый счёт */
+  --icon-positive-default: var(--text-positive-default);  /* icon/positive/default #1EA977: «Купить» в баббле */
+  --icon-negative-default: var(--text-negative-default);  /* icon/negative/default #FA5255: «Продать» в баббле */
+  --border-base-tertiary: #27272F;                 /* border/base/tertiary: разделитель в баббле */
+  --shadow-x:            rgba(0, 0, 0, .06);      /* shadow/x: cardLow у плашки счёта */
+  /* Slider indicator (❖/indicator/*): точки страниц тулбара fullscreen */
+  --indicator-bg-alternative-active: #DFDFE8;
+  --indicator-bg-inactive: var(--alpha-base-56);
   --icon-base-secondary: var(--text-base-secondary);  /* icon/base/secondary */
   --shadow-2x:           rgba(0, 0, 0, .12);      /* shadow/2x */
   --shadow-5x:           rgba(0, 0, 0, .40);      /* shadow/5x: тень modalDialog у календаря */
@@ -687,7 +696,8 @@ html[data-variant="b"] .watermark {
   box-shadow: none;
 }
 
-/* Chart.Bubble.Mobile · 168 × 48 (+8 хвостик) */
+/* Chart.Bubble.Mobile (6143:90609) · 168 × 48 (+8 хвостик): bg/base/default,
+   без размытия фона — плашка и хвостик сплошные */
 .bubble {
   position: absolute;
   left: 0;
@@ -722,9 +732,7 @@ html[data-variant="b"] .watermark {
   height: 48px;
   padding: 4px;
   border-radius: var(--radius-m);
-  background: var(--bg-glass-default);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-base-default);
   overflow: hidden;
 }
 .bubble__btn {
@@ -733,22 +741,30 @@ html[data-variant="b"] .watermark {
   padding: 8px;
   color: var(--icon-base-default);
 }
-.bubble__btn.is-buy  { color: var(--data-graph-grow); }
-.bubble__btn.is-sell { color: var(--data-graph-fall); }
+/* стрелки — icon/positive|negative/default */
+.bubble__btn.is-buy  { color: var(--icon-positive-default); }
+.bubble__btn.is-sell { color: var(--icon-negative-default); }
 .bubble__btn:active { opacity: .55; }
 .bubble__divider {
   width: 0;
   height: 24px;
-  border-left: .5px solid var(--data-gridline-hi);
+  border-left: .5px solid var(--border-base-tertiary);   /* Universal divider: в Dark совпадает с фоном */
 }
 .bubble__corner {
   position: relative;
+  color: var(--bg-base-default);
   left: var(--corner-x, 84px);
   width: 16px;
   height: 8px;
   margin-top: -.5px;
   transform: translateX(-50%);
 }
+/* Откреплённый (утащили пальцем, src/app.js bubbleDrag) — без хвостика,
+   появляется из центра. Пока тянут, кнопки не подсвечиваются нажатием */
+.bubble { touch-action: none; }
+.bubble.is-detached { transform-origin: 50% 50%; }
+.bubble.is-detached .bubble__corner { display: none; }
+.bubble.is-dragging .bubble__btn:active { opacity: 1; }
 /* баббл под перекрестием (когда сверху не хватает места) */
 .bubble.is-below { flex-direction: column-reverse; transform-origin: 50% 0; }
 .bubble.is-below .bubble__corner { margin-top: 0; margin-bottom: -.5px; transform: translateX(-50%) scaleY(-1); }
@@ -1963,10 +1979,295 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .ohlcbar b.is-down { color: var(--text-negative-default); }
 .ohlcbar b.is-flat { color: var(--text-base-secondary); }   /* нулевое изменение */
 
+/* ── Fullscreen (Figma секция FullScreen, 4775:112155) ──────────
+   Chart.FullScreen.Mobile (6128:242612): шапки, таббара, панели над
+   графиком, периодов и кнопок заявки нет — график от статус-бара до
+   Toolbar 90 (Action bar 56 + Home Indicator 34). Поверх графика —
+   Chart head; фон шапки и Fade 64 под ней рисует канва (src/chart.js),
+   чтобы легенда индикаторов осталась над фейдом. Без переходов: экран
+   меняется в один кадр, как в точном режиме слайдера. */
+/* .chart > — .sheet__close объявлен ниже и иначе перебил бы display и top */
+.fshead,
+.chart > .fsclose,
+.fsbar { display: none; }
+.screen.is-fullscreen :is(.navbar, .quote, .header__glow, .tabbar, .toolbar, .chartpanel, .rangespan, .tradepanel) { display: none; }
+.screen.is-fullscreen .fshead,
+.screen.is-fullscreen .fsclose,
+.screen.is-fullscreen .fsbar { display: flex; }
+
+/* Chart head: Ticker 32 + Price 28 (в перекрестии — OHLC 48). Сама шапка
+   тапы пропускает к графику, ловят только бейджи */
+.fshead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  flex-direction: column;
+  pointer-events: none;
+}
+/* Ticker: px 16, py spacing/xs 8, бейджи через spacing/m 16 */
+.fshead__ticker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+}
+/* TickerBadge: px spacing/micro 2, радиус rounded; иконка 16, до текста
+   spacing/xs 8; стрелка 16 вплотную к тексту, icon/base/tertiary.
+   Caption 12/Medium: тикер text/base/default, счёт text/base/secondary */
+.fsbadge {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border-radius: 1000px;
+  color: var(--icon-base-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.fsbadge__icon { flex: none; width: 16px; height: 16px; margin-right: 8px; }
+.fsbadge__arrow { flex: none; width: 16px; height: 16px; }
+.fsbadge svg { display: block; width: 16px; height: 16px; }
+.fsbadge__text { color: var(--text-base-default); }
+/* длинное имя счёта — с многоточием, не заезжая под ✕ (16 + 40 + 16) */
+.fshead__ticker { padding-right: 72px; }
+.fsbadge.is-account { min-width: 0; }
+.fsbadge.is-account .fsbadge__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fsbadge.is-account .fsbadge__text { color: var(--text-base-secondary); }
+.fsbadge:active { background: var(--alpha-base-16); }
+
+/* Price: px 16, py 4. Плашка bg/glass/tertiary, радиус 3, px 2: статус
+   биржи, цена и изменение через spacing/xs 8; Body 14/Semi Bold・Tnum */
+.fshead__price { display: flex; padding: 4px 16px; }
+.fsquote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--bg-glass-tertiary);
+  color: var(--text-base-default);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -.224px;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+/* Exchange status (5999:71007): круг 16 opacity/positive/16, p 2,
+   exch.open.12 — цвет иконки из design.md (#1D9169 = bg/positive/default) */
+.fsquote__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 1000px;
+  background: var(--alpha-positive-16);
+  color: var(--bg-positive-default);
+}
+.fsquote__status svg { display: block; width: 12px; height: 12px; }
+.fsquote__chg { display: flex; gap: 4px; color: var(--text-positive-default); }
+.fsquote__chg.is-negative { color: var(--text-negative-default); }
+
+/* OHLC в шапке (6128:245339) — та же полоса, что у Chart Panel Б, но
+   py 4 (48 вместо 56), без своего фона: каждая строка — тег
+   Legend.OHLC.Mobile на bg/glass/tertiary */
+.ohlcbar--fs {
+  position: static;
+  padding: 4px 16px;
+  background: none;
+}
+.ohlcbar--fs .ohlcbar__row { background: var(--bg-glass-tertiary); }
+.fshead.is-tracking .fshead__price { display: none; }
+.fshead.is-tracking .ohlcbar--fs { display: flex; }
+
+/* Dismiss Button (6128:243138) — .sheet__close у верха графика */
+.chart > .fsclose { top: 0; }
+
+/* Toolbar (Figma «Fullscreen toolbar», 6135:652701): bg/base/tertiary,
+   Action bar pt 8, px 28, ряд 48. В браузере под ней мок Home Indicator 34,
+   на телефоне — системный инсет.
+   Две страницы (src/fs-bar.js): боковые кнопки — в слотах у краёв (две на
+   слот, видна одна), центральные плашки (.fsbar__page) — по центру между
+   ними: Mid 1 — 160, Mid 2 — 185 (между кнопками 48 через gap 28). При
+   свайпе плашки едут за пальцем, а у границ окна (12 от боковых кнопок)
+   сжимаются, а не уходят под край. Положение, ширина и прозрачность — из JS
+   по прогрессу свайпа; CSS-transition только у высоты (нажатие, +4). */
+.fsbar {
+  position: relative;
+  flex: 0 0 auto;
+  flex-direction: column;
+  padding: 8px 28px 0;
+  background: var(--bg-base-tertiary);
+  touch-action: pan-y;   /* горизонталь — наш свайп страниц */
+}
+.screen.is-device .fsbar { padding-bottom: var(--home-h); }
+.fsbar__row { position: relative; height: 48px; }
+.fsbar__slot {
+  position: absolute;
+  top: 0;
+  display: flex;
+  will-change: transform, opacity;
+}
+.fsbar__slot.is-left { left: 0; }
+.fsbar__slot.is-right { right: 0; }
+/* слой плашек — во весь ряд, поверх слотов, но касания пропускает */
+.fsbar__mid,
+.fsbar__track { position: absolute; inset: 0; pointer-events: none; }
+/* плашка — видимая часть: ширина и x из JS (у краёв окна сжимается);
+   содержимое внутри стоит там, где стояла бы несжатая плашка, и режется
+   скруглением. Нажали — плашки выше на 4 (52), по центру ряда, до конца
+   докатки */
+.fsbar__page {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 48px;
+  border-radius: 1000px;
+  background: var(--bg-base-default);
+  overflow: hidden;
+  pointer-events: auto;
+  transition: height .15s ease-out;
+  will-change: transform, width, opacity;
+}
+.fsbar.is-pressed .fsbar__page { height: 52px; }
+/* сильнее, чем position: relative у .fsacct */
+.fsbar .fsbar__page > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  height: auto;
+}
+.fsbar__page > .fsbar__group { width: max-content; align-items: center; background: none; }
+/* у счёта тень cardLow — на плашке, а не на кнопке внутри */
+.fsbar__page[data-page="1"] { box-shadow: 0 2px 6px 0 var(--shadow-x), 0 7px 15px 0 var(--shadow-x); }
+.fsbar__page:has(.fsacct:active) { background: var(--bg-base-active); }
+.fsbar__group {
+  display: flex;
+  gap: 4px;
+  border-radius: 1000px;
+  background: var(--bg-base-default);
+}
+.fsbar__group:has(> :nth-child(2)) { padding: 0 4px; }
+/* содержимое плашки гаснет к середине свайпа, сама плашка — нет */
+.fsbar__group > *, .fsacct > * { will-change: opacity; }
+/* Left 1: плашка 60, в ней Button M Ghost с текстом — Button/Medium 16 */
+.fsbar__tf {
+  width: 60px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+}
+.fsbar__tf:active { background: var(--alpha-base-24); }
+/* Button Positive / Negative (3:31519, 3:32448): p spacing/s 12, иконка 24,
+   в обёртке со скруглением rounded и clip — круг 48;
+   ❖/button/bg/primary/positive|negative-default, метка #fff */
+.fsbar__trade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 1000px;
+}
+.fsbar__trade svg { display: block; width: 24px; height: 24px; }
+.fsbar__trade.is-buy { background: var(--bg-positive-default); color: var(--icon-onpositive-default); }
+.fsbar__trade.is-sell { background: var(--bg-negative-default); color: var(--icon-onnegative-default); }
+.fsbar__trade.is-buy:active { background: var(--bg-positive-hover); }
+.fsbar__trade.is-sell:active { background: var(--bg-negative-hover); }
+/* Account.Cell.Mobile (6000:35519): 48, bg/base/default, rounded, pl 12,
+   pr 16, через spacing/xs 8; wallet 20 icon/base/secondary; имя Body
+   14/Medium text/base/default, тень cardLow. Не влезает имя («Overflow»,
+   6128:244343) — pl 16, pr 12, многоточие и Fade 24 к фону плашки справа */
+.fsacct {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;   /* ширина — 185 из JS, длинное имя её не распирает */
+  padding: 0 16px 0 12px;
+  overflow: hidden;
+}
+.fsacct__icon { flex: none; width: 20px; height: 20px; color: var(--icon-base-secondary); }
+.fsacct__icon svg { display: block; width: 20px; height: 20px; }
+.fsacct__name {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-base-default);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -.056px;
+}
+.fsacct.is-overflow { padding: 0 12px 0 16px; }
+.fsacct.is-overflow .fsacct__name { flex: 1 1 0; }
+.fsacct.is-overflow .fsacct__name::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  background: linear-gradient(90deg, transparent, var(--bg-base-default));
+}
+/* Slider indicator (2447:98584): 28 × 2 в 20 от низа Toolbar 90, точки
+   через 4; текущая 16 ❖/indicator/bg-alternative-active, другая 8
+   ❖/indicator/bg-inactive. Ширины и цвет — по прогрессу (--k, src/fs-bar.js) */
+.fsbar__dots {
+  position: absolute;
+  z-index: 1;
+  top: 68px;
+  left: calc(50% + .5px);
+  display: flex;
+  gap: 4px;
+  width: 28px;
+  height: 2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  --k: 0;
+}
+.fsbar__dots i {
+  height: 2px;
+  border-radius: 1px;
+}
+.fsbar__dots i:first-child {
+  width: calc(16px - 8px * var(--k));
+  background: color-mix(in srgb, var(--indicator-bg-alternative-active) calc((1 - var(--k)) * 100%), var(--indicator-bg-inactive));
+}
+.fsbar__dots i:last-child {
+  width: calc(8px + 8px * var(--k));
+  background: color-mix(in srgb, var(--indicator-bg-alternative-active) calc(var(--k) * 100%), var(--indicator-bg-inactive));
+}
+/* мок Home Indicator под тулбаром — как в макете (6128:244136): pt 21,
+   pb 8, полоса не по центру; иначе точки страниц ложатся на неё вплотную */
+.screen.is-fullscreen .home-indicator { align-items: flex-start; padding-top: 21px; }
+/* выделение алерта или индикатора: тулбар выделения встаёт на место панели */
+.fsbar { transition: opacity var(--tb-panels-in) ease-out var(--tb-panels-delay); }
+.screen.is-selecting .fsbar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--tb-panels-out) ease-in;
+}
+
 /* ── Палитра Б (Figma 3686:52328) ────────────────────────────
    Окно из быстрых настроек (StyleSheet, 3707:20700): у низа экрана с
    отступами 8 — поверх тулбара, bg/base/default, радиус --panel-r (47 на
-   iPhone 16, концентрично углам дисплея), pb spacing/4xl 40. Navbar — как
+   iPhone 16, концентрично углам дисплея; экран неизвестен — 36), pb spacing/4xl 40. Navbar — как
    у стандартной шторки (Navbar → Add indicator, 4422:32074): Grabber 12
    без ручки, ряд 48 с «Линия» Body 16 Semi Bold text/base/default (px 24,
    py 12, с многоточием), pb 8; ✕ — Dismiss Button .sheet__close (40, p 8,
@@ -1995,7 +2296,7 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   left: 8px;
   right: 8px;
   bottom: 8px;
-  border-radius: var(--panel-r, 47px);
+  border-radius: var(--panel-r, 36px);
   background: var(--bg-base-default);
 }
 .charttb .palette.is-inline {
@@ -2321,7 +2622,8 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 /* Android: боковые отступы панели тулбара 16 вместо spacing/2xl 28 (iOS);
    у Action bar настроек те же — корзина в них стоит на одном месте */
 .screen.is-android .tbb,
-.screen.is-android .advfoot { padding-left: 16px; padding-right: 16px; }
+.screen.is-android .advfoot,
+.screen.is-android .fsbar { padding-left: 16px; padding-right: 16px; }
 .screen.is-device .charttb__home span { display: none; }
 
 /* режим клавиатуры (сейчас отключён флагом ALERT_KEYBOARD) */
@@ -2459,6 +2761,11 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   color: var(--text-base-secondary);
 }
 .tfsheet__btn[aria-selected="true"] { background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+/* Диапазон дат (6136:654761): отдельный блок Cells — после таймфреймов pb 24
+   (= gap 8 + 16), сам pb 16, как низ шторки. Range and Span — та же полоса,
+   что под графиком, но скругление 10 */
+.tfsheet__range { margin-top: 16px; }
+.tfsheet__range .rangespan__track { border-radius: 10px; }
 
 /* Типы: List bg/base/default, радиус radius/l 16; Cell: Select 48 — pl 12,
    gap 12, слева галочка 24 (text/brand/default), подпись Body 15 Regular,
@@ -2692,8 +2999,8 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 /* Контекстное меню (Figma Context menu, 4186:36578) — шаблон, легенда,
    «Удалить все», тип цены. Меню 248: p spacing/xs 8, обводка 1
    border/base/default, радиус radius/2xl 24 (Mobile), bg/base/elevated,
-   тень cardMid. Пункт Menu Item (4199:1397): px spacing/s 12, py 8,
-   радиус radius/l 16 (Mobile), слоты через 8 — галочка выбора 24
+   тень cardMid, пункты через spacing/micro 2. Пункт Menu Item (4199:1397):
+   px spacing/s 12, py 8, радиус radius/l 16 (Mobile), слоты через 8 — галочка выбора 24
    (Selection), иконка 24, текст pl 4: Body 16/24 и Subtitle Caption 12/16
    через 2, справа Caption Body 14/20 (pt 3 pb 1) text/base/secondary.
    Состояния: Pressed — opacity/base/40; Disabled — text и icon
@@ -2757,6 +3064,9 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .ctxmenu.is-open .ctxmenu__plate::after { opacity: 1; transition-delay: 120ms; }
 .ctxmenu__list {
   position: relative;   /* плашка подсветки — внутри, от его верха */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;             /* spacing/micro между пунктами; плашка absolute — вне потока */
   opacity: 0;
   filter: blur(10px);
   transform: translateY(var(--bloom-dy, -8px)) scale(.95);
@@ -3856,7 +4166,7 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   overflow: hidden;
   padding-bottom: 48px;
   border: 1px solid var(--border-base-default);
-  border-radius: 36px 36px var(--panel-r, 47px) var(--panel-r, 47px);
+  border-radius: 36px 36px var(--panel-r, 36px) var(--panel-r, 36px);
   background: var(--bg-base-elevated);
   box-shadow: 0 2px 6px var(--shadow-2x), 0 10px 20px var(--shadow-2x);
   transform: translateY(calc(100% + 16px));
@@ -4046,3 +4356,651 @@ html.is-frame .sessbtn:hover { background: var(--bg-base-hover, #31313A); }
 html.is-frame .sessbtn:focus-visible { outline: 2px solid var(--border-brand-active, #FFBA30); outline-offset: 2px; }
 .sessbtn span, .sessbtn svg { width: 20px; height: 20px; display: block; }
 
+/* ── Настройки графика (Chart settings, 6143:340273; src/chart-settings.js) ──
+   Шторка от 56 сверху до низа экрана, bg/base/tertiary, радиус 36 сверху,
+   под ней bg/overlay/default. Navbar → Add indicator 72: px 16 pb 12, место
+   Grabber 12 (ручка не рисуется), ряд 48 — заголовок Body 16 Semi Bold по
+   центру, ✕ — Dismiss Button. Content: pt 8, px 20, pb 40; группы через 32,
+   внутри — через 24. Списки и ячейки — те же, что в настройках индикатора
+   (.advlist, .advlist2 + .stylecell, .switch). Cell → Section header: px 12,
+   py 8, подпись pl 4 py 4 — Body 14 Semi Bold text/base/secondary.
+   Footer (Bottom Bar, 6143:340391): фейд 96 и Action bar 48 px 28 — справа
+   Button M Ghost arrow.clockwise в плашке bg/base/default. Выше шторки —
+   только шторка стилей (58) и меню. */
+.chartset {
+  position: absolute;
+  inset: 0;
+  z-index: 56;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 320ms;
+}
+.chartset.is-open { visibility: visible; pointer-events: auto; transition: none; }
+.chartset__catch {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-overlay-default);
+  opacity: 0;
+  transition: opacity 320ms var(--tb-ease);
+}
+.chartset.is-open .chartset__catch { opacity: 1; }
+.chartset__panel {
+  position: absolute;
+  top: 56px;   /* как у шторки настройки счетов: под статус-баром 54 */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 36px 36px 0 0;
+  background: var(--bg-base-tertiary);
+  transform: translateY(100%);
+  transition: transform 320ms var(--tb-ease);
+  touch-action: none;
+}
+.screen.is-device .chartset__panel { top: calc(env(safe-area-inset-top, 0px) + 2px); }
+.chartset.is-open .chartset__panel { transform: none; }
+.chartset__panel.is-dragging { transition: none; }
+.chartset__nav {
+  position: relative;
+  flex: none;
+  padding: 12px 16px 12px;
+}
+.chartset__title {
+  display: block;
+  padding: 12px 48px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chartset__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* под футером (кнопка 48 над Home Indicator) содержимое докручивается */
+.chartset__content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 8px 20px calc(40px + 48px + var(--home-h) + var(--kb, 0px));
+}
+.chartset__group { display: flex; flex-direction: column; gap: 24px; }
+.chartset__group > [hidden] { display: none; }
+.chartset__section { display: flex; flex-direction: column; }
+.chartset__head { padding: 8px 12px; }
+.chartset__head span {
+  display: block;
+  padding: 4px 0 4px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -.056px;
+  color: var(--text-base-secondary);
+}
+.chartset .advlist__cell { width: calc(100% - 4px); text-align: left; }
+.chartset__type { cursor: pointer; }
+.chartset__type .advlist__value { padding: 11px 8px 11px 0; }
+.chartset__type .advcell__pick > svg { flex: none; width: 24px; height: 24px; color: var(--icon-base-tertiary); }
+.chartset__switch { cursor: pointer; }
+.chartset__switch .advlist__label { white-space: normal; }
+/* Отступ справа — Slider-Input ячейкой (Indicator.Settings, 6143:340308):
+   поле fit 56, как в макете. Точный режим прячет шторку целиком — с
+   подложкой, — видно, как сдвигается график (как .charttb.is-scrubbing) */
+.chartset.is-scrubbing :is(.chartset__catch, .chartset__nav, .chartset__bar),
+.chartset.is-scrubbing .chartset__content :not(:has(.sinput.is-lifted)):not(.sinput.is-lifted, .sinput.is-lifted *) {
+  filter: opacity(0);
+  visibility: hidden;
+  transition: none;
+}
+/* Само окно — не фоном, а visibility: так его не рисует и WebKit (на iPhone
+   фон окна оставался, хоть и прозрачный), видна только поднятая полоса.
+   overflow — visible: iOS режет fixed-полосу по окну с overflow: hidden, и
+   в горизонтальном режиме (окно 377 справа) она обрезалась по его краю */
+.chartset.is-scrubbing .chartset__panel { visibility: hidden; overflow: visible; background: transparent; transition: none; }
+.chartset.is-scrubbing .sinput.is-lifted { visibility: visible; }
+.chartset.is-scrubbing :is(.advlist2, .advrow):has(.sinput.is-lifted) { background: none; }
+.chartset.is-scrubbing .chartset__body:has(.sinput.is-lifted) { overflow: visible; }
+.chartset__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--home-h);
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  height: 48px;
+  padding: 0 28px;
+  pointer-events: none;
+}
+.chartset__barbtn { overflow: hidden; border-radius: 1000px; background: var(--bg-base-default); pointer-events: auto; }
+
+/* ── Шторка счетов (Chart.FullScreen.Account, 6129:344312; src/accounts.js) ──
+   Выбор (StyleSheet, 6129:345537): окно с полями 8, bg/base/secondary, рамка
+   1 border/base/secondary, радиус 36 сверху и по углам дисплея снизу
+   (--panel-r), тень cardMid. Navbar px 16 pb 8: место Grabber 12 (ручка не
+   рисуется) и ряд 48 — заголовок Body 16 Semi Bold по центру (py 12), ✕ —
+   Dismiss Button в 16 от верха и края. Список py 8 px 16, ячейки через 4;
+   футер pt 16 px 16 pb 28 — Button XS Ghost «Управление счетами».
+   Настройка (6130:357892): от 56 сверху до низа экрана без полей и рамки,
+   bg/base/tertiary, под шторкой — bg/overlay/default. Окно растёт из окна
+   выбора: едут top, поля и фон (src/accounts.js, enterManage). */
+.acctsheet {
+  position: absolute;
+  inset: 0;
+  z-index: 58;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 320ms;
+}
+.acctsheet.is-open { visibility: visible; pointer-events: auto; transition: none; }
+.acctsheet__catch {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-overlay-default);
+  opacity: 0;
+  transition: opacity 320ms var(--tb-ease);
+}
+.acctsheet.is-open.is-manage .acctsheet__catch { opacity: 1; }
+.acctsheet__panel {
+  position: absolute;
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 64px);
+  overflow: hidden;
+  border: 1px solid var(--border-base-secondary);
+  border-radius: 36px 36px var(--panel-r, 36px) var(--panel-r, 36px);
+  background: var(--bg-base-secondary);
+  box-shadow: 0 2px 6px var(--shadow-2x), 0 10px 20px var(--shadow-2x);
+  transform: translateY(calc(100% + 16px));
+  transition: transform 320ms var(--tb-ease), top 320ms var(--tb-ease), left 320ms var(--tb-ease),
+    right 320ms var(--tb-ease), bottom 320ms var(--tb-ease), background-color 320ms var(--tb-ease),
+    border-color 320ms var(--tb-ease);
+  touch-action: none;
+}
+.acctsheet.is-open .acctsheet__panel { transform: none; }
+.acctsheet__panel.is-dragging { transition: none; }
+.acctsheet__panel.is-instant { transition: none !important; }
+.acctsheet.is-manage .acctsheet__panel {
+  top: 56px;   /* Sheet y 56: под статус-баром 54 */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: none;
+  border-color: transparent;
+  background: var(--bg-base-tertiary);
+}
+.screen.is-device .acctsheet.is-manage .acctsheet__panel { top: calc(env(safe-area-inset-top, 0px) + 2px); }
+.acctsheet__nav {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px 8px;
+}
+/* ручку не рисуем, как у стандартных шторок, — место 12 под неё остаётся,
+   ✕ и заголовок стоят по макету */
+.acctsheet__grabber { width: 35px; height: 5px; margin: 5px 0 2px; visibility: hidden; }
+.acctsheet__title {
+  align-self: stretch;
+  padding: 12px 48px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  color: var(--text-base-default);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acctsheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* под футером настройки (кнопки 48 над Home Indicator) список докручивается */
+.acctsheet.is-manage .acctsheet__body { padding-bottom: calc(16px + 48px + var(--home-h)); }
+.acctlist { display: flex; flex-direction: column; gap: 4px; }
+
+/* Mobile / Account.List.Cell (6000:40324): bg/base/default, рамка 0.5
+   border/base/secondary, радиус 16, py 12 pl 12 pr 16, через 8: значок 20,
+   имя Caption 12 Medium и номер Caption 10 (text/base/secondary, +0.1) с
+   Fade 24 справа, оценка Caption 12 Medium Tnum (−0.12) и доход Caption 10
+   Tnum (pr 2). Выбранный — рамка 1 border/brand/active и кольцо 2
+   border/brand/focus. В настройке p 12 и справа три кнопки 32 с иконками 20
+   icon/base/tertiary. Рамка 0.5 — внутри высоты 56, как в Figma. */
+.acctcell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11.5px 15.5px 11.5px 11.5px;
+  border: .5px solid var(--border-base-secondary);
+  border-radius: 16px;
+  background: var(--bg-base-default);
+  color: var(--text-base-default);
+  text-align: left;
+}
+.acctcell.is-edit { padding-right: 11.5px; }
+.acctcell[aria-selected="true"] {
+  border-color: var(--border-brand-active);
+  box-shadow: inset 0 0 0 .5px var(--border-brand-active), 0 0 0 2px var(--border-brand-focus);
+}
+button.acctcell:active { background: var(--bg-base-active); }
+.acctcell__icon { flex: none; width: 20px; height: 20px; color: var(--icon-base-secondary); }
+.acctcell__icon svg { display: block; width: 20px; height: 20px; }
+/* счёт по умолчанию — wallet.star акцентным (icon/brand/default) */
+.acctcell.is-default .acctcell__icon { color: var(--icon-brand-default); }
+.acctcell__main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  /* Fade 24 справа — маской, чтобы работал и на стекле ячейки в drag */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.acctcell__name,
+.acctcell__num { overflow: hidden; white-space: nowrap; }
+.acctcell__name { font-size: 12px; font-weight: 500; line-height: 16px; }
+.acctcell__num { font-size: 10px; line-height: 14px; letter-spacing: .1px; color: var(--text-base-secondary); }
+.acctcell__sum { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.acctcell__value { display: flex; gap: 2px; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: -.12px; }
+.acctcell__profit { display: flex; gap: 1px; padding-right: 2px; font-size: 10px; line-height: 14px; color: var(--text-base-secondary); }
+.acctcell__profit.is-pos { color: var(--text-positive-default); }
+.acctcell__profit.is-neg { color: var(--text-negative-default); }
+.acctcell__sign { min-width: 6px; text-align: center; }
+.acctcell__acts { display: flex; flex: none; align-self: stretch; align-items: center; margin: -12px 0; }
+.acctcell__act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--icon-base-tertiary);
+}
+.acctcell__act svg { display: block; width: 20px; height: 20px; }
+.acctcell__act.is-on { color: var(--icon-brand-default); }
+.acctcell__act.is-drag { touch-action: none; cursor: grab; }
+/* hidden: тексты и значок text/disabled, глаз перечёркнут */
+.acctcell.is-hidden :is(.acctcell__name, .acctcell__num, .acctcell__value, .acctcell__profit) { color: var(--text-disabled-default); }
+.acctcell.is-hidden .acctcell__icon { color: var(--icon-disabled); }
+.acctcell.is-hidden.is-iis .acctcell__icon { opacity: .32; }
+/* drag: bg/glass/secondary и тень cardHigh, ручка icon/base/active */
+.acctcell.is-drag {
+  z-index: 1;
+  background: var(--bg-glass-secondary);
+  box-shadow: 0 5px 10px var(--shadow-3x), 0 20px 40px var(--shadow-3x);
+}
+.acctcell.is-drag .acctcell__act.is-drag { color: var(--icon-base-active); cursor: grabbing; }
+.acctlist.is-sorting .acctcell:not(.is-drag),
+.acctcell.is-settle { transition: transform 160ms var(--tb-ease); }
+
+/* Button XS Ghost (6130:359436): p 8, иконка 16, текст Button/XS 12 Medium
+   (−0.2) с px 4, радиус 10, метка ❖/button/label/ghost */
+.acctsheet__foot { display: flex; flex: none; justify-content: center; padding: 16px 16px 28px; }
+.acctsheet.is-manage .acctsheet__foot { display: none; }
+.acctsheet__xs {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--text-base-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: -.2px;
+  white-space: nowrap;
+}
+.acctsheet__xs > span:last-child { padding: 0 4px; }
+.acctsheet__xsicon svg { display: block; width: 16px; height: 16px; }
+.acctsheet__xs:active { background: var(--alpha-base-24); }
+
+/* Footer 3 groups (6130:358964): фейд 96 (.barfade), над Home Indicator
+   ряд 48 с px 28 — слева Button M Ghost «Показать скрытые» / «Не показывать
+   скрытые» (Button/Medium 16), справа Button M Primary ✓; обе в плашках
+   bg/base/default со скруглением rounded */
+.acctbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--home-h);
+  z-index: 2;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 28px;
+  pointer-events: none;
+}
+.acctsheet.is-manage .acctbar { display: flex; }
+.acctbar__group { overflow: hidden; border-radius: 1000px; background: var(--bg-base-default); pointer-events: auto; }
+.acctbar__ghost {
+  height: 48px;
+  padding: 12px 24px;   /* Button M с текстом: 195 при «Показать скрытые» */
+  color: var(--text-base-secondary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -.128px;
+  white-space: nowrap;
+}
+.acctbar__ghost:active { background: var(--alpha-base-24); }
+.acctbar .tbb__btn.is-primary { border-radius: 0; background: var(--bg-brand-default); color: var(--text-onbrand-default); }
+.acctbar .tbb__btn.is-primary:active { background: var(--bg-brand-hover); }
+
+/* ── Горизонтальный режим (Figma FullScreen.Landscape, 6133:403910) ──────
+   Телефон повёрнут (src/app.js, applyLandscape): это fullscreen, только
+   перестроенный. График от края до края — и под Dynamic Island слева, —
+   шапка без заливки, Fade 64 от верха, отступы графика 64 / 30 (src/chart.js,
+   land). Слева safe zone 56: шапка, легенда и бейдж позиции начинаются от
+   неё. Тулбар — колонкой справа (FT Action bar 84 × 392), ✕ нет. Моки
+   статус-бара и Home Indicator не рисуем: в горизонтальном iOS статус-бар
+   прячет. Высоты 392 хватает графику целиком: шапка страницы, периоды и
+   кнопки заявки — как в fullscreen, скрыты. */
+.screen.is-landscape {
+  flex-direction: row;
+  max-width: none;
+}
+.screen.is-landscape :is(.header, .home-indicator),
+.screen.is-landscape .chart > .fsclose { display: none; }
+/* Chart head x 56: px 16 + 40; справа ✕ нет — длинному счёту хватит px 16 */
+.screen.is-landscape .fshead { padding-left: 40px; }
+.screen.is-landscape .fshead__ticker { padding-right: 16px; }
+
+/* Toolbar колонкой (6130:361023): 84, кнопки 48 в 16 от левого края, 24
+   сверху и снизу; H1 (Button 48), тип / рисование / fx (001, 48 × 160:
+   py 4, через 4) и настройки — по краям и в середине. Страницы «торговля»
+   в горизонтальном нет — свайпа тоже (src/fs-bar.js, setLandscape) */
+.screen.is-landscape .fsbar {
+  flex: 0 0 84px;
+  flex-direction: column;
+  padding: 24px 20px 24px 16px;
+}
+.screen.is-landscape .fsbar__row {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  height: auto;
+}
+.screen.is-landscape .fsbar__slot { position: static; }
+.screen.is-landscape :is(.fsbar__slot[data-page="1"], .fsbar__page[data-page="1"], .fsbar__dots) { display: none; }
+.screen.is-landscape :is(.fsbar__mid, .fsbar__track) { display: contents; }
+.screen.is-landscape .fsbar__page {
+  position: static;
+  width: 48px;
+  height: 160px;
+  transition: none;
+}
+.screen.is-landscape .fsbar .fsbar__page > * {
+  position: static;
+  flex-direction: column;
+  gap: 4px;
+  width: auto;
+  height: 100%;
+  padding: 4px 0;
+}
+/* кнопка 48 (Frame 2608495) без боковых отступов: «M12» в 24 не влезал
+   и уезжал вправо от центра */
+.screen.is-landscape .fsbar__tf { width: 48px; padding: 12px 0; text-align: center; }
+
+/* Indicator Panel колонкой (6131:402607): 84, кнопки 48 в 20 от левого
+   края, 24 сверху и снизу; сверху цвет, в середине скрыть / сигналы /
+   тип линии через 8, снизу удаление — та же панель Б, порядок групп
+   перевёрнут. У алерта сверху условие цены, в середине плюс над минусом.
+   Карусели нет; у левого края колонки — вертикальный Grabber (5 × 35):
+   смахивание влево открывает настройки (src/adv-sheet.js, landscape).
+   Выезжает справа, а не снизу. */
+.screen.is-landscape .charttb {
+  top: 0;
+  right: 0;
+  left: auto;
+  width: 84px;
+  max-width: none;
+  background: var(--bg-base-tertiary);
+  transform: translateX(55%);
+}
+.screen.is-landscape .charttb.is-open { transform: none; }
+.screen.is-landscape .charttb:not(.is-sheet) :is(.alerttag, .slidenav, .charttb__pad, .charttb__home, .advbody, .advfoot) { display: none; }
+.screen.is-landscape .charttb .tbb {
+  flex: 1 1 auto;
+  flex-direction: column-reverse;
+  height: 100%;
+  padding: 24px 16px 24px 20px;
+}
+.screen.is-landscape .charttb .tbb__group { flex-direction: column; }
+.screen.is-landscape .charttb .tbb[data-for="alert"] .tbb__group:nth-child(2) { flex-direction: column-reverse; }
+.screen.is-landscape .charttb:not(.is-sheet) .charttb__grabber {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  align-items: center;
+  width: 14px;
+  height: auto;
+  padding: 0;
+}
+.screen.is-landscape .charttb__grabber span { width: 5px; height: 35px; }
+.screen.is-landscape .charttb__grabber::before { display: none; }
+
+/* Настройки (Indicator.Select.Mobile, 6131:403590): панель 400 у правого
+   края во всю высоту, выезжает справа (--adv-x, src/adv-sheet.js);
+   высот mid / max нет. Сверху карусель 48 — та же, что в шторке,
+   прокручивается панель целиком, и футер едет вместе с содержимым, а не
+   стоит у низа. Под панелью график не темнеет: тап по нему закрывает. */
+.screen.is-landscape .charttb.is-sheet {
+  display: block;
+  width: 400px;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0;
+  background: var(--bg-base-tertiary);
+  transform: translateX(var(--adv-x, 0px));
+  touch-action: pan-y;
+}
+.screen.is-landscape .charttb.is-sheet::before,
+.screen.is-landscape .charttb.is-sheet :is(.tbb, .alerttag, .charttb__pad, .charttb__home, .advfoot .barfade) { display: none; }
+/* фон под каруселью: сама карусель с маской по краям — подложка отдельно,
+   липкой полосой 48 (grabber без ручки) */
+.screen.is-landscape .charttb.is-sheet .charttb__grabber {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 48px;
+  margin-bottom: -48px;
+  padding: 0;
+  background: var(--bg-base-tertiary);
+}
+.screen.is-landscape .charttb.is-sheet .charttb__grabber span { display: none; }
+.screen.is-landscape .charttb.is-sheet .slidenav {
+  position: sticky;
+  top: 4px;
+  z-index: 4;
+  margin: 4px auto;
+}
+/* Content: pt 8, px 20 */
+.screen.is-landscape .charttb.is-sheet .advbody {
+  position: static;
+  display: block;
+  overflow: visible;
+  padding: 8px 20px 16px;
+  opacity: 1;
+}
+.screen.is-landscape .charttb.is-sheet .advfoot {
+  position: static;
+  display: flex;
+  height: auto;
+  padding: 0 28px 24px;
+  pointer-events: auto;
+}
+/* корзину в портрете рисует панель над футером — здесь панели нет */
+.screen.is-landscape .charttb[data-variant="b"] .advfoot__group:first-of-type > .tbb__btn { visibility: visible; }
+
+/* Остальные шторки — справа шириной 400 (Indicator.Select.Mobile,
+   6133:408146), во всю высоту, выезжают снизу, как в портрете */
+.screen.is-landscape .sheet__panel {
+  left: auto;
+  width: 400px;
+  max-height: 100%;
+}
+.screen.is-landscape .sheet--full .sheet__panel { height: 100%; }
+/* полоску «домой» iOS рисует сама по центру экрана, не в шторке; в макете
+   без устройства отступ под ней — safe-area iPhone в горизонтали, 21 */
+.screen.is-landscape:not(.is-device) { --home-h: 21px; }
+.screen.is-landscape .charttb__home { padding: 0; }
+.screen.is-landscape .charttb__home span { display: none; }
+/* снекбар — по центру области графика, колонка тулбара 84 справа не в счёт */
+.screen.is-landscape .snackbar { left: calc((100% - 84px) / 2); max-width: calc(100% - 84px - 32px); }
+
+/* Выбор условия цены — колонка вместо тулбара (Price select, 6138:658097):
+   pl 20, pr 16, py 24, шесть пунктов space-between; подписей нет, выбранный —
+   плашка 48, остальные 40 по центру */
+.screen.is-landscape .charttb[data-variant="b"].is-pricesel .pricesel {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1 1 auto;
+  height: 100%;
+  padding: 24px 16px 24px 20px;
+}
+.screen.is-landscape .pricesel__item,
+.screen.is-landscape .pricesel__item.is-wide { width: 48px; height: auto; gap: 0; }
+.screen.is-landscape .pricesel__icon { flex: none; }
+.screen.is-landscape .charttb .pricesel__label { display: none; }
+
+/* Шторка стилей (StyleSheet, 6138:659217): окно 377 у правого края с полями 8
+   во всю высоту. Не влезает — прокручивается, шапка с заголовком остаётся
+   сверху; смахнуть вниз можно за шапку (src/style-sheet.js) */
+.screen.is-landscape .stylesheet__panel {
+  top: 8px;
+  left: auto;
+  width: 377px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
+  /* справа углы у дисплея — концентрично ему (--panel-r, 47 на iPhone 16),
+     слева — 36, как у шторок */
+  border-radius: 36px var(--panel-r, 36px) var(--panel-r, 36px) 36px;
+  touch-action: pan-y;
+}
+.screen.is-landscape .stylesheet__nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  background: var(--bg-base-elevated);
+  touch-action: none;
+}
+.screen.is-landscape .stylesheet__panel > * { flex-shrink: 0; }
+
+/* Каталог индикаторов: футеры не прибиты к низу, а идут за содержимым.
+   «Избранное» — ряд со справкой переезжает в конец списка (placeFoot в
+   src/indicators-ui.js), поля .tbb px 28 — от края шторки, поэтому
+   выходит за поля тела 16; распорка под ним — только Home Indicator.
+   «На графике» — прокручивается вся вкладка, кнопки — за списком, без
+   фейда над ними */
+.screen.is-landscape .indbody > .indfoot {
+  position: static;
+  flex: none;
+  width: auto;
+  margin: 0 -16px;
+}
+.screen.is-landscape .indfoot .barfade { display: none; }
+.screen.is-landscape .indfoot.is-off { display: none; }
+.screen.is-landscape #addIndSheet .sheet__panel.has-help #addIndBody::after { height: calc(16px + var(--home-h) + var(--kb, 0px)); }
+.screen.is-landscape .indpane { overflow-y: auto; overscroll-behavior: contain; }
+.screen.is-landscape .indpane .sheet__body { flex: none; overflow: visible; }
+.screen.is-landscape .indpane .sheet__footer::before { display: none; }
+
+/* Вырез справа (.is-land-flip — телефон повернули другой стороной,
+   src/app.js landFlipped): отступы 56 / 20 меняются местами. Слева шапка и
+   элементы графика — от 20 (M.landSafeLFlip), справа колонки тулбара шире
+   на --land-r = 36 (поле у правого края 20 → 56), панели и шторки у правого
+   края отступают от выреза на столько же */
+.screen.is-landscape { --land-r: 0px; }
+.screen.is-landscape.is-land-flip { --land-r: 36px; }
+.screen.is-land-flip .fshead { padding-left: 4px; }
+.screen.is-landscape .fsbar { flex-basis: calc(84px + var(--land-r)); padding-right: calc(20px + var(--land-r)); }
+.screen.is-landscape .charttb { width: calc(84px + var(--land-r)); }
+.screen.is-landscape .charttb .tbb { padding-right: calc(16px + var(--land-r)); }
+.screen.is-landscape .charttb[data-variant="b"].is-pricesel .pricesel { padding-right: calc(16px + var(--land-r)); }
+.screen.is-landscape .charttb.is-sheet { width: 400px; padding-right: var(--land-r); }
+/* точный режим слайдера в панели справа: панель прозрачна, и под ней
+   открывался тулбар колонкой. Прячем его, но место оставляем — график
+   не растягивается до края, пока тянут */
+.screen.is-landscape:has(.chartset.is-scrubbing, .charttb.is-sheet.is-scrubbing) .fsbar {
+  visibility: hidden;
+  transition: none;
+}
+.screen.is-landscape .sheet__panel { padding-right: var(--land-r); }
+.screen.is-landscape .stylesheet__panel { right: calc(8px + var(--land-r)); }
+.screen.is-landscape .snackbar {
+  left: calc((100% - 84px - var(--land-r)) / 2);
+  max-width: calc(100% - 84px - var(--land-r) - 32px);
+}
+
+/* Шторка счетов: оба режима — окно 377 у правого края с полями 8 во всю
+   высоту, как шторка стилей; список прокручивается между шапкой и футером */
+.screen.is-landscape .acctsheet__panel {
+  top: 8px;
+  left: auto;
+  right: calc(8px + var(--land-r));
+  bottom: 8px;
+  width: 377px;
+  max-height: none;
+  border-radius: 36px var(--panel-r, 36px) var(--panel-r, 36px) 36px;
+}
+.screen.is-landscape .acctsheet.is-manage .acctsheet__panel { top: 8px; }   /* перебить is-device */
+.screen.is-landscape .acctbar { bottom: 12px; }
+.screen.is-landscape .acctsheet.is-manage .acctsheet__body { padding-bottom: calc(12px + 48px + 16px); }
+.screen.is-landscape .acctsheet__foot { padding-bottom: 16px; }
+.screen.is-landscape .chartset__panel {
+  top: 8px;
+  left: auto;
+  right: calc(8px + var(--land-r));
+  bottom: 8px;
+  width: 377px;
+  border-radius: 36px var(--panel-r, 36px) var(--panel-r, 36px) 36px;
+  transform: translateX(calc(100% + 16px));
+}
+.screen.is-landscape .chartset.is-open .chartset__panel { transform: none; }
+.screen.is-landscape .chartset__bar { bottom: 12px; }
+.screen.is-landscape .chartset__content { padding-bottom: calc(12px + 48px + 16px); }
+
+/* Android в горизонтали: острова и выреза под safe zone 56 нет — 16 со всех
+   сторон. Слева шапка и элементы графика от 16 (M.landSafeLAndroid), колонки
+   тулбара — 16 вокруг кнопок 48 (80 вместо 84); сторону поворота не
+   учитываем (--land-r остаётся 0, src/app.js) */
+.screen.is-android.is-landscape .fshead { padding-left: 0; }
+.screen.is-android.is-landscape .fsbar { flex-basis: 80px; padding: 16px; }
+.screen.is-android.is-landscape .charttb:not(.is-sheet) { width: 80px; }
+.screen.is-android.is-landscape .charttb .tbb,
+.screen.is-android.is-landscape .charttb[data-variant="b"].is-pricesel .pricesel { padding: 16px; }
+.screen.is-android.is-landscape .snackbar { left: calc((100% - 80px) / 2); max-width: calc(100% - 80px - 32px); }

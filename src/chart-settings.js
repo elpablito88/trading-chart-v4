@@ -1,210 +1,403 @@
 /**
- * Настройки графика — шторка Chart.Settings.Mobile (Figma FTD-31941),
- * перенесено из proto v.3. Открывается кнопкой настроек в панели над
- * графиком (шестерёнка, в варианте А — слайдеры).
+ * Настройки графика (Figma Chart settings, 6143:340273) — шторка по кнопке
+ * с шестерёнкой: в панели над графиком и в нижнем тулбаре fullscreen.
  *
- * Главное здесь — «Высота графика». По умолчанию график растягивается на
- * свободное место (стандартная высота). Слайдер делает его ниже или выше,
- * вплоть до «на весь экран». Если график выше свободного места, колонка от
- * шапки до периодов скроллится (кнопки заявки остаются внизу): внизу график
- * на весь экран с периодами под ним, вверху снова котировка и тулбар. Экран
- * доводится до одного из этих двух положений. Пока тянут слайдер, шторка
- * прозрачная — видно, как растёт график.
+ * Сверху вниз: «Тип графика» (меню из значения со стрелками), стиль ряда,
+ * «Общие настройки», «Торговля», «Отступ справа»; внизу — «Сбросить».
+ * Стиль ряда зависит от типа. У свечей — как в макете: Рост / Падение /
+ * Нейтральная (Indicator.Style → шторка стилей: цвет и прозрачность) и
+ * «Граница свечей». У линейного графика в макете своего экрана нет — по
+ * образцу свечей одна ячейка «Линия» с полным стилем линии: цвет,
+ * прозрачность, толщина и тип.
  *
- * Работают: линия цены, объём, сетка, логарифмическая шкала, отступ справа,
- * «Панель навигации» (периоды под графиком). Остальное пока только
- * переключается. Настройки запоминаются на устройстве.
+ * Что уже рисует график (chart.look): цвета, линия цены, объём, сетка,
+ * открытые позиции, отступ справа. «Закрепить меню у перекрестия» —
+ * поведение баббла в Tracking mode (src/app.js, onPin). Граница свечей,
+ * панель навигации, логарифмическая шкала и активные заявки пока только
+ * помнят состояние.
+ *
+ * «Отступ справа» — в свечах, как rightOffset у графиков TradingView
+ * (Lightweight Charts, Charting Library): пустых шагов свечи за последней.
+ * Ячейка — тот же Slider-Input, что у параметров индикатора Б: степперы,
+ * протяжка, режим точности и ввод с клавиатуры. Ввод не ограничен сверху
+ * (RIGHT_MAX — только защита от опечатки), предел ставит сам график:
+ * не больше 90 % ширины (src/chart.js, rightGap).
  */
-import { M } from './chart.js';
 
-const KEY = 'finam-chart:chart-settings';
-const DEF = {
-  h: 0, rofs: 3, intv: 2,
-  priceLine: true, volume: true, nav: true, grid: true, log: true, range: true,
-  popen: false, orders: false, deals: true, signals: true,
+import { ICONS, styleIcon } from './icons.js';
+import { DS } from './tokens.js';
+import { ctxMenu, menuList, openCtxMenu, closeCtxMenu } from './menu.js';
+import { tick } from './haptics.js';
+import { SliderInput } from './slider-input.js';
+
+const CLOSE_PX = 80;      // смахнули вниз дальше — закрыть
+const FLICK = 0.5;        // px/мс — бросок вниз закрывает и короче
+
+/* Типы, которые график умеет рисовать; подписи — как в ячейке макета */
+const TYPES = [
+  { id: 'candles', label: 'Свечи' },
+  { id: 'line', label: 'Линия' },
+];
+
+/* Цвета по умолчанию — те же роли DS, что у графика (src/chart.js, C) */
+const BASE = {
+  up: DS['bg-positive-default'],     // data/graph/grow
+  down: DS['bg-negative-default'],   // data/graph/fall
+  flat: DS['text-base-tertiary'],
+  line: DS['text-base-default'],     // data/graph/default
 };
-const H_MIN = 280;
-const SNAP = 12;       // px — у стандартной высоты слайдер прилипает
-const RGAP0 = M.rightGap;
 
-const SW1 = [['priceLine', 'Линия цены'], ['volume', 'Объём торгов'], ['nav', 'Панель навигации'], ['grid', 'Сетка'], ['log', 'Логарифмическая шкала'], ['range', 'Диапазон графика']];
-const SW2 = [['popen', 'Открытие позиции'], ['orders', 'Активные заявки'], ['deals', 'Сделки'], ['signals', 'Сигналы индикаторов']];
+const DEFAULTS = {
+  border: false, priceLine: true, volume: true, nav: false, pin: true,
+  grid: true, log: false, positions: true, orders: true,
+};
+const RIGHT_MAX = 9999;
+const KB_GAP = 24;        // поле над клавиатурой — как в настройках индикатора
 
-const icon = (d) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
+/* Свичи по группам — в порядке макета; look — ключ в chart.look */
+const GENERAL = [
+  ['priceLine', 'Линия цены', 'priceLine'],
+  ['volume', 'Объём торгов', 'volume'],
+  ['nav', 'Панель навигации'],
+  ['pin', 'Закрепить меню у перекрестия'],
+  ['grid', 'Сетка', 'grid'],
+  ['log', 'Логарифмическая шкала', 'log'],   // в этом прототипе шкала уже логарифмическая по свичу (chart.look.log)
+];
+const TRADING = [
+  ['positions', 'Открытые позиции', 'positions'],
+  ['orders', 'Активные заявки'],
+];
 
-export function initChartSettings({ chart, screenEl, openSheet, closeSheet, tick = () => {}, onLayout = () => {} }) {
-  const sheet = document.querySelector('#setSheet');
-  const body = document.querySelector('#setBody');
-  const scroller = document.querySelector('#scroller');
-  const chartEl = document.querySelector('#chart');
-  const rangeEl = screenEl.querySelector('.rangespan');
-  const resetBtn = sheet.querySelector('[data-cs-reset]');
+const h = (tag, cls, html = '') => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (html) el.innerHTML = html;
+  return el;
+};
 
-  const S = { ...DEF };
-  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch { /* без хранилища — по умолчанию */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* не сохранится */ } };
+/**
+ * root — экран (#screen); chart — график (тип и look); styleSheet — шторка
+ * стилей (src/style-sheet.js); onType(type) — тип сменили здесь (иконки
+ * кнопок типа); onPin(on) — «Закрепить меню у перекрестия»; kbTop() — верх
+ * клавиатуры в координатах окна, пока вводят отступ (своя на компьютере,
+ * системная на телефоне).
+ */
+export function initChartSettings({ root, chart, styleSheet, onType, onPin, kbTop }) {
+  const LOOK0 = { ...chart.look };
+  const state = { ...DEFAULTS };
 
-  /* ── Высота графика ──────────────────────────────────────── */
-  // стандартная — сколько график занимает, растянувшись (без прокрутки)
-  function natural() {
-    const others = [...scroller.children].reduce((s, el) => (el === chartEl || getComputedStyle(el).display === 'none' ? s : s + el.offsetHeight), 0);
-    return Math.max(H_MIN, scroller.clientHeight - others);
-  }
-  // на весь экран — график плюс периоды под ним во всю высоту колонки
-  const fullH = () => scroller.clientHeight - (S.nav ? rangeEl.offsetHeight : 0);
-  const curH = () => (S.h ? S.h : natural());
+  const wrap = h('div', 'chartset');
+  wrap.setAttribute('aria-hidden', 'true');
+  const catcher = h('div', 'chartset__catch');
+  const panel = h('div', 'chartset__panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Настройки графика');
+  wrap.append(catcher, panel);
 
-  function applyHeight() {
-    const custom = S.h > 0;
-    scroller.classList.toggle('is-custom', custom);
-    if (custom) scroller.style.setProperty('--chart-h', `${Math.round(Math.min(S.h, fullH()))}px`);
-    scroller.classList.toggle('is-tall', scroller.scrollHeight > scroller.clientHeight + 1);
-    if (!scroller.classList.contains('is-tall')) scroller.scrollTop = 0;
-    onLayout();
-  }
-  function setHeight(h) {
-    const nat = natural(); const full = fullH();
-    h = Math.round(Math.max(H_MIN, Math.min(full, h)));
-    S.h = Math.abs(h - nat) <= SNAP ? 0 : h;     // у стандартной — снова «растягиваться»
-    applyHeight();
-  }
-  const hLabel = () => {
-    if (!S.h) return 'Стандартная';
-    if (S.h >= fullH() - 1) return 'На весь экран';
-    const d = Math.round(S.h - natural());
-    return `${d > 0 ? '+' : '−'}${Math.abs(d)} pt`;
+  // ── Navbar → Add indicator: место Grabber 12 и ряд 48 ──
+  const nav = h('div', 'chartset__nav', '<span class="chartset__title">Настройки графика</span>');
+  const close = h('button', 'sheet__close', ICONS.dismiss);
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Закрыть');
+  nav.append(close);
+
+  const body = h('div', 'chartset__body');
+
+  // ── Тип графика: Cell → Base со значением и chevron.up-down ──
+  const typeList = h('div', 'advlist');
+  const typeCell = h('button', 'advlist__cell chartset__type',
+    `<span class="advlist__label">Тип графика</span><span class="advcell__pick"><span class="advlist__value"></span>${ICONS['chevron-up-down']}</span>`);
+  typeCell.type = 'button';
+  typeList.append(typeCell);
+
+  // ── стиль ряда: у свечей три цвета, у линии одна ячейка ──
+  const look = h('div', 'advlist2');
+  const styleCell = (key, label) => {
+    const b = h('button', 'stylecell', `<span class="stylecell__label">${label}</span><span class="stylecell__icon"></span>`);
+    b.type = 'button';
+    b.dataset.look = key;
+    b.setAttribute('aria-label', `Стиль: ${label.toLowerCase()}`);
+    const row = h('div', 'advrow');
+    row.append(b);
+    return row;
+  };
+  const candleRows = [styleCell('up', 'Рост'), styleCell('down', 'Падение'), styleCell('flat', 'Нейтральная')];
+  const lineRow = styleCell('line', 'Линия');
+
+  const switchCell = (key, label) => {
+    const l = h('label', 'advlist__cell chartset__switch', `<span class="advlist__label">${label}</span><input type="checkbox" class="switch">`);
+    const sw = l.querySelector('.switch');
+    sw.dataset.key = key;
+    return l;
+  };
+  const borderList = h('div', 'advlist');
+  borderList.append(switchCell('border', 'Граница свечей'));
+
+  const seriesGroup = h('div', 'chartset__group is-tight');
+  seriesGroup.append(typeList, look, borderList);
+
+  const section = (title, items) => {
+    const box = h('div', 'chartset__section');
+    const list = h('div', 'advlist');
+    for (const [key, label] of items) list.append(switchCell(key, label));
+    box.append(h('div', 'chartset__head', `<span>${title}</span>`), list);
+    return box;
   };
 
-  // докрутить до верха или до «график на весь экран»
-  const chartTop = () => chartEl.offsetTop;
-  function snapScroll() {
-    const max = scroller.scrollHeight - scroller.clientHeight; if (max <= 0) return;
-    const pts = [0, Math.min(max, chartTop())]; const t = scroller.scrollTop;
-    const best = pts.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
-    if (Math.abs(best - t) > 1) scroller.scrollTo({ top: best, behavior: 'smooth' });
-  }
-  let snapT = 0;
-  scroller.addEventListener('scroll', () => {
-    clearTimeout(snapT);
-    if (!scroller.dataset.drag) snapT = setTimeout(snapScroll, 140);
-  }, { passive: true });
+  // ── Отступ справа: Indicator.Settings (6143:340308) — Slider-Input
+  // ячейкой: степперы − / + и поле 56 (fit) между ними ──
+  const rightList = h('div', 'advlist2');
+  const rightRow = h('div', 'advrow');
+  const right = new SliderInput({
+    label: 'Отступ справа', min: 0, max: RIGHT_MAX, step: 1, value: chart.look.rightBars,
+    cell: true, fit: true,
+    onChange(v) {
+      chart.look.rightBars = v;
+      chart.pan = chart.clampPan(chart.pan);
+      chart.invalidate();
+    },
+    onScrub: (on) => onScrub(on),
+    onEdit: (on, sl) => onEdit(on, sl),
+  });
+  rightRow.append(right.el);
+  rightList.append(rightRow);
 
-  /* Вертикальный свайп по графику (src/app.js): график держит касание сам
-     (touch-action: none), поэтому экран скроллим отсюда. */
-  const canScroll = () => scroller.scrollHeight > scroller.clientHeight + 1;
-  let vs = null;
-  function vscrollStart(clientY) { vs = { y0: clientY, t0: scroller.scrollTop, last: clientY, t: performance.now(), v: 0 }; scroller.dataset.drag = '1'; }
-  function vscrollMove(clientY) {
-    if (!vs) return;
-    const now = performance.now();
-    vs.v = (clientY - vs.last) / Math.max(1, now - vs.t); vs.last = clientY; vs.t = now;
-    scroller.scrollTop = vs.t0 - (clientY - vs.y0);
-  }
-  function vscrollEnd() {
-    if (!vs) return;
-    const v = vs.v; vs = null; delete scroller.dataset.drag;
-    // бросок — к положению по направлению, иначе к ближайшему
-    const max = scroller.scrollHeight - scroller.clientHeight;
-    if (Math.abs(v) > 0.4) scroller.scrollTo({ top: v < 0 ? Math.min(max, chartTop()) : 0, behavior: 'smooth' });
-    else snapScroll();
-  }
+  const commonGroup = h('div', 'chartset__group');
+  commonGroup.append(section('Общие настройки', GENERAL), section('Торговля', TRADING), rightList);
 
-  /* ── Остальные настройки ─────────────────────────────────── */
-  function applyOpts() {
-    chart.opts.priceLine = S.priceLine;
-    chart.opts.volume = S.volume;
-    chart.opts.grid = S.grid;
-    chart.opts.log = S.log;
-    M.rightGap = Math.max(8, RGAP0 + (S.rofs - 3) * M.pitch);
-    screenEl.classList.toggle('is-nav-off', !S.nav);
-    if (chart.series) chart.pan = chart.clampPan(chart.pan);
-    chart.invalidate();
-  }
-  const isDefault = () => Object.keys(DEF).every((k) => S[k] === DEF[k]);
-  const paintReset = () => { resetBtn.disabled = isDefault(); };
+  const content = h('div', 'chartset__content');
+  content.append(seriesGroup, commonGroup);
+  body.append(content);
 
-  let tab = 'set';
+  // ── Footer: фейд и Action bar — слева пустое место, справа «Сбросить» ──
+  const bar = h('div', 'chartset__bar', '<i class="barfade" aria-hidden="true"></i>');
+  const resetBtn = h('button', 'tbb__btn', ICONS['arrow-clockwise']);
+  resetBtn.type = 'button';
+  resetBtn.setAttribute('aria-label', 'Сбросить настройки');
+  const g = h('div', 'chartset__barbtn');
+  g.append(resetBtn);
+  bar.append(g);
+
+  panel.append(nav, body, bar);
+  root.append(wrap);
+
+  // ── отрисовка ──
+  function colorOf(key) {
+    return chart.look[key] ?? BASE[key];
+  }
   function render() {
-    if (tab === 'sty') { body.innerHTML = '<div class="scard"><div class="sempty">Цвета свечей, линий и фона. В этой итерации не настраиваются.</div></div>'; return; }
-    const sw = (list) => `<div class="scard">${list.map(([k, l]) => `<label class="sswr" data-k="${k}"><span>${l}</span><input type="checkbox" class="switch" ${S[k] ? 'checked' : ''} aria-label="${l}"></label>`).join('')}</div>`;
-    body.innerHTML = `
-      <div class="scard is-pad">
-        <div class="sstep"><div class="sstep__box"><span>Отступ справа</span><b data-v="rofs">${S.rofs}</b></div>
-          <button type="button" data-st="rofs" data-d="-1" aria-label="Уменьшить отступ">${icon('M4 8h8')}</button><button type="button" data-st="rofs" data-d="1" aria-label="Увеличить отступ">${icon('M4 8h8M8 4v8')}</button></div>
-        <div class="sstep"><div class="sstep__box"><span>Интервал</span><b data-v="intv">${S.intv.toFixed(1)}</b></div>
-          <button type="button" data-st="intv" data-d="-0.5" aria-label="Уменьшить интервал">${icon('M4 8h8')}</button><button type="button" data-st="intv" data-d="0.5" aria-label="Увеличить интервал">${icon('M4 8h8M8 4v8')}</button></div>
-      </div>
-      <div class="scard is-pad is-height"><div class="shrow"><span id="hLbl">Высота графика</span><b data-hval></b></div>
-        <div class="tsld" data-hs tabindex="0" role="slider" aria-labelledby="hLbl"><i class="tsld__tr"></i><i class="tsld__fl"></i><b class="tsld__kn"></b></div></div>
-      ${sw(SW1)}${sw(SW2)}`;
-    paintH(); bindH();
-  }
-  function paintH() {
-    const el = body.querySelector('[data-hs]'); if (!el) return;
-    const full = fullH(); const f = ((curH() - H_MIN) / Math.max(1, full - H_MIN)) * 100;
-    el.querySelector('.tsld__fl').style.width = `${f}%`; el.querySelector('.tsld__kn').style.left = `${f}%`;
-    el.setAttribute('aria-valuemin', String(H_MIN)); el.setAttribute('aria-valuemax', String(Math.round(full)));
-    el.setAttribute('aria-valuenow', String(Math.round(curH()))); el.setAttribute('aria-valuetext', hLabel());
-    body.querySelector('[data-hval]').textContent = hLabel();
-  }
-  function bindH() {
-    const el = body.querySelector('[data-hs]'); let on = false;
-    const mv = (e) => { const r = el.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); setHeight(H_MIN + f * (fullH() - H_MIN)); paintH(); };
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); on = true; el.classList.add('is-drag'); el.setPointerCapture(e.pointerId); sheet.classList.add('is-peek'); mv(e); });
-    el.addEventListener('pointermove', (e) => { if (on) mv(e); });
-    const up = () => { if (!on) return; on = false; el.classList.remove('is-drag'); sheet.classList.remove('is-peek'); save(); paintReset(); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    // шторка свайпом не должна уезжать, пока тянут ручку
-    el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-    el.addEventListener('keydown', (e) => {
-      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault();
-      setHeight(curH() + d * (e.shiftKey ? 40 : 10)); paintH(); save(); paintReset();
-    });
-  }
-  body.addEventListener('click', (e) => {
-    const st = e.target.closest('[data-st]');
-    if (st) {
-      const k = st.dataset.st; const d = +st.dataset.d; tick();
-      if (k === 'rofs') { S.rofs = Math.max(0, Math.min(20, S.rofs + d)); body.querySelector('[data-v="rofs"]').textContent = S.rofs; applyOpts(); } else { S.intv = Math.max(0.5, Math.min(5, Math.round((S.intv + d) * 10) / 10)); body.querySelector('[data-v="intv"]').textContent = S.intv.toFixed(1); }
-      save(); paintReset();
+    const isLine = chart.type === 'line';
+    typeCell.querySelector('.advlist__value').textContent = TYPES.find((t) => t.id === chart.type)?.label ?? '';
+    look.replaceChildren(...(isLine ? [lineRow] : candleRows));
+    borderList.hidden = isLine;
+    const L = chart.look;
+    for (const row of candleRows) {
+      const k = row.firstChild.dataset.look;
+      row.querySelector('.stylecell__icon').innerHTML = styleIcon([colorOf(k)], L[`${k}A`]);
     }
-  });
-  body.addEventListener('change', (e) => {
-    const row = e.target.closest('.sswr'); if (!row) return;
-    const k = row.dataset.k; S[k] = e.target.checked; tick();
-    applyOpts();
-    if (k === 'nav') { applyHeight(); paintH(); }
-    save(); paintReset();
-  });
-  for (const b of sheet.querySelectorAll('.settabs button')) {
-    b.addEventListener('click', () => {
-      tab = b.dataset.t;
-      for (const x of sheet.querySelectorAll('.settabs button')) { x.classList.toggle('is-active', x === b); x.setAttribute('aria-selected', String(x === b)); }
-      render();
-    });
+    lineRow.querySelector('.stylecell__icon').innerHTML = styleIcon([colorOf('line')], L.lineA, L.lineType);
+    for (const sw of panel.querySelectorAll('.switch')) sw.checked = !!state[sw.dataset.key];
+    right.setValue(chart.look.rightBars);
   }
-  resetBtn.addEventListener('click', () => { Object.assign(S, DEF); save(); applyOpts(); applyHeight(); render(); paintReset(); });
 
-  let h0 = 0;
-  function open() { h0 = curH(); render(); paintReset(); openSheet(sheet); }
-  // высоту поменяли и график не влез — показываем его: экран вниз, график на весь экран
-  // (следим только за закрытием: класс в обработчике не трогаем — иначе
-  // наблюдатель будил бы сам себя)
-  let wasOpen = false;
-  new MutationObserver(() => {
-    const isOpen = sheet.classList.contains('is-open');
-    if (isOpen === wasOpen) return;
-    wasOpen = isOpen;
-    if (isOpen) return;
-    if (Math.abs(curH() - h0) > 1 && canScroll()) setTimeout(() => scroller.scrollTo({ top: Math.min(scroller.scrollHeight - scroller.clientHeight, chartTop()), behavior: 'smooth' }), 260);
-    h0 = curH();
-  }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
-  for (const b of document.querySelectorAll('[data-set-btn]')) b.addEventListener('click', () => { tick(); open(); });
+  // ── тип графика: меню из значения ──
+  let menuEl = null;
+  function openTypeMenu() {
+    closeMenu();
+    menuEl = ctxMenu('advmenu');
+    const list = menuList(menuEl);
+    for (const t of TYPES) {
+      const on = t.id === chart.type;
+      const b = h('button', '', `<i class="menu__check">${on ? ICONS.check : ''}</i><span>${t.label}</span>`);
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(on));
+      b.addEventListener('click', () => {
+        if (t.id !== chart.type) {
+          tick();
+          chart.type = t.id;
+          chart.invalidate();
+          onType?.(t.id);
+          render();
+        }
+        closeMenu();
+      });
+      list.append(b);
+    }
+    wrap.append(menuEl);
+    const pick = typeCell.querySelector('.advcell__pick');
+    const cr = typeCell.getBoundingClientRect();
+    const pr = pick.getBoundingClientRect();
+    openCtxMenu(menuEl, {
+      button: pick, from: new DOMRect(pr.left, cr.top, pr.width, cr.height),
+      inset: cr.right - pr.right, direction: 'bottom', anchor: 'end', margin: 8,
+    });
+    document.addEventListener('pointerdown', outside, true);
+  }
+  function outside(e) {
+    if (menuEl && !menuEl.contains(e.target)) {
+      closeMenu();
+      e.stopPropagation();
+    }
+  }
+  function closeMenu() {
+    document.removeEventListener('pointerdown', outside, true);
+    if (!menuEl) return;
+    const el = menuEl;
+    menuEl = null;
+    closeCtxMenu(el);
+    setTimeout(() => el.remove(), 200);
+  }
+  typeCell.addEventListener('click', openTypeMenu);
 
-  // экран поменял высоту (поворот, клавиатура, другие панели) — пересчитать
-  new ResizeObserver(() => applyHeight()).observe(scroller);
+  // ── стиль: шторка стилей поверх настроек ──
+  /* Над палитрой — ряд наборов с одним цветом: цветом по умолчанию
+     (StyleSheet, 6145:351874). Он адаптивный — токен data/graph/* с разными
+     значениями в темах, — поэтому выбранным храним null, а не hex */
+  const changed = () => { chart.invalidate(); render(); };
+  function styleTarget(key, title) {
+    const L = chart.look;
+    const base = { title, sets: [[BASE[key]]], spread: (set) => set };
+    if (key === 'line') {
+      return {
+        ...base,
+        read: () => ({ color: colorOf('line'), colors: [colorOf('line')], opacity: L.lineA, width: L.lineW, type: L.lineType }),
+        setColor(c) { L.line = c; changed(); },
+        setSet() { L.line = null; changed(); },
+        setOpacity(v) { L.lineA = v; changed(); },
+        setWidth(w) { L.lineW = w; changed(); },
+        setType(t) { L.lineType = t; changed(); },
+      };
+    }
+    // цвет свечи — только палитра и прозрачность, как у заливки
+    return {
+      ...base,
+      fill: true,
+      read: () => ({ color: colorOf(key), colors: [colorOf(key)], opacity: L[`${key}A`] }),
+      setColor(c) { L[key] = c; changed(); },
+      setSet() { L[key] = null; changed(); },
+      setOpacity(v) { L[`${key}A`] = v; changed(); },
+    };
+  }
+  look.addEventListener('click', (e) => {
+    const b = e.target.closest('.stylecell');
+    if (!b) return;
+    styleSheet.open(styleTarget(b.dataset.look, b.querySelector('.stylecell__label').textContent));
+  });
 
-  applyOpts();
-  applyHeight();
-  return { canScroll, vscrollStart, vscrollMove, vscrollEnd, close: () => closeSheet(sheet), reset: () => { scroller.scrollTop = 0; } };
+  // ── свичи ──
+  panel.addEventListener('change', (e) => {
+    const sw = e.target.closest('.switch');
+    if (!sw) return;
+    const key = sw.dataset.key;
+    state[key] = sw.checked;
+    tick();
+    const lookKey = [...GENERAL, ...TRADING].find(([k]) => k === key)?.[2];
+    if (lookKey) { chart.look[lookKey] = sw.checked; chart.invalidate(); }
+    if (key === 'pin') onPin?.(sw.checked);
+  });
+
+  // ── отступ справа: скраб и ввод ──
+  // точный режим — шторка пропадает целиком, видно, как сдвигается график
+  // (styles.css, .chartset.is-scrubbing); прокрутку возвращаем на место
+  let scrubTop = 0;
+  function onScrub(on) {
+    if (on) scrubTop = body.scrollTop;
+    wrap.classList.toggle('is-scrubbing', on);
+    if (!on) body.scrollTop = scrubTop;
+  }
+  // ввод: поле встаёт в KB_GAP над клавиатурой — под ним запас высотой
+  // с клавиатуру (--kb), иначе ячейке внизу некуда подняться
+  let kbTimer = 0;
+  function onEdit(on, sl) {
+    clearTimeout(kbTimer);
+    if (!on) { panel.style.removeProperty('--kb'); return; }
+    const lift = () => {
+      const top = kbTop?.();
+      if (top == null) return;
+      panel.style.setProperty('--kb', `${Math.max(0, panel.getBoundingClientRect().bottom - top)}px`);
+      const over = sl.el.getBoundingClientRect().bottom - (top - KB_GAP);
+      if (over > 0) body.scrollTo({ top: body.scrollTop + over, behavior: 'smooth' });
+    };
+    // клавиатура выезжает — сверяемся, когда встала
+    kbTimer = setTimeout(lift, 320);
+  }
+
+  // ── сброс: всё, кроме типа графика ──
+  resetBtn.addEventListener('click', () => {
+    const pin = state.pin;
+    Object.assign(state, DEFAULTS);
+    Object.assign(chart.look, LOOK0);
+    chart.invalidate();
+    if (pin !== state.pin) onPin?.(state.pin);
+    tick();
+    render();
+  });
+
+  render();   // свичи в DOM — сразу в своём состоянии, не только после open()
+
+  // ── открыть / закрыть ──
+  const isOpen = () => wrap.classList.contains('is-open');
+  function open() {
+    render();
+    body.scrollTop = 0;
+    panel.style.transform = '';
+    wrap.classList.add('is-open');
+    wrap.setAttribute('aria-hidden', 'false');
+  }
+  function hide() {
+    if (!isOpen()) return;
+    closeMenu();
+    styleSheet.close();
+    wrap.classList.remove('is-open');
+    wrap.setAttribute('aria-hidden', 'true');
+    panel.style.transform = '';
+  }
+  close.addEventListener('click', hide);
+  catcher.addEventListener('pointerdown', (e) => { e.preventDefault(); hide(); });
+
+  // смахнуть вниз: окно едет за пальцем, дальше CLOSE_PX или броском — закрыть
+  let swipe = null;
+  panel.addEventListener('pointerdown', (e) => {
+    if (menuEl) return;
+    // содержимое прокручено — смахивают за шапку или долистав до верха
+    if (body.scrollTop > 0 && !nav.contains(e.target)) return;
+    swipe = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: performance.now(), v: 0, active: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dy = e.clientY - swipe.y0;
+    if (!swipe.active) {
+      if (dy < 8) { if (dy < -8) swipe = null; return; }
+      swipe.active = true;
+      panel.classList.add('is-dragging');
+    }
+    const now = performance.now();
+    swipe.v = (e.clientY - swipe.y) / Math.max(1, now - swipe.t);
+    swipe.y = e.clientY;
+    swipe.t = now;
+    panel.style.transform = `translateY(${Math.max(0, dy).toFixed(1)}px)`;
+  });
+  const endSwipe = () => {
+    if (!swipe) return;
+    const s = swipe;
+    swipe = null;
+    if (!s.active) return;
+    panel.classList.remove('is-dragging');
+    // клик от этого же касания не должен переключить свич
+    const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    panel.addEventListener('click', swallow, true);
+    setTimeout(() => panel.removeEventListener('click', swallow, true), 300);
+    if (s.y - s.y0 > CLOSE_PX || s.v > FLICK) hide();
+    else panel.style.transform = '';
+  };
+  window.addEventListener('pointerup', endSwipe);
+  window.addEventListener('pointercancel', endSwipe);
+
+  return {
+    open,
+    close: hide,
+    isOpen,
+    get pinned() { return state.pin; },
+  };
 }

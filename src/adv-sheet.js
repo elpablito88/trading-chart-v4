@@ -28,6 +28,14 @@
  * Свайп вверх по содержимому ниже max сначала поднимает шторку, а дойдя до
  * max, тем же жестом прокручивает содержимое — без второго свайпа, как в
  * нативных шторках; после отпускания прокрутка докатывается по инерции.
+ *
+ * Горизонтальный режим (Figma FullScreen.Landscape, 6133:403910;
+ * landscape = true): тулбар — колонка справа, настройки — панель 400 у
+ * правого края во всю высоту. Открывается смахиванием влево по колонке
+ * (или тапом по заголовку в карусели), закрывается смахиванием вправо по
+ * панели или тапом мимо. Промежуточных высот нет — только сдвиг по x
+ * (--adv-x); прокручивается панель целиком, футер едет вместе с
+ * содержимым (styles.css, .is-landscape).
  */
 
 const MID = 420;          // Settings: mid open, px (Update, 3848:33957)
@@ -53,6 +61,8 @@ const T_SNAP = 360;       // без броска — и выезд снизу и
 const CLOSE_SPEED = 1.5;  // px/мс
 const T_CLOSE_MIN = 120;
 const T_CLOSE_MAX = 300;
+const LAND_W = 400;       // горизонтальный: ширина панели (Indicator.Select.Mobile 400)
+const LAND_FLICK = 0.3;   // px/мс — бросок решает, открыть или закрыть, даже до середины
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -77,6 +87,8 @@ export class AdvSheet {
     this.shift = 0;         // сдвиг вниз: выезд снизу и уход за край
     this.anim = null;
     this.drag = null;
+    this.landscape = false;
+    this.x = 0;             // горизонтальный: сдвиг панели вправо, 0 — открыта
 
     scrim.addEventListener('click', () => this.snapTo('closed'));
     this._bindGestures();
@@ -92,6 +104,7 @@ export class AdvSheet {
 
   get state() {
     if (!this.active) return 'closed';
+    if (this.landscape) return this.x < LAND_W / 2 ? 'max' : 'closed';
     if (this.h >= this.hmax - 1) return 'max';
     return this.h > this.hc + 1 ? 'mid' : 'closed';
   }
@@ -107,6 +120,16 @@ export class AdvSheet {
 
   _enter() {
     if (this.active) return;
+    if (this.landscape) {
+      this.h = 0;
+      this.el.classList.add('is-sheet', 'is-expanded', 'is-max');
+      this.el.style.setProperty('--adv-p', '1');
+      this.scrim.classList.add('is-active');
+      this.el.scrollTop = 0;
+      this.onEnter?.();
+      this._setX(LAND_W);
+      return;
+    }
     this.hc = this.el.offsetHeight;
     this.el.style.setProperty('--adv-hc', `${this.hc}px`);
     this.el.classList.add('is-sheet');
@@ -121,10 +144,34 @@ export class AdvSheet {
     this.h = null;
     this.shift = 0;
     this.el.classList.remove('is-sheet', 'is-expanded', 'is-max');
-    for (const p of ['height', '--adv-p', '--adv-shift', '--adv-hc']) this.el.style.removeProperty(p);
+    for (const p of ['height', '--adv-p', '--adv-shift', '--adv-hc', '--adv-x']) this.el.style.removeProperty(p);
+    this.x = 0;
     this.scrim.classList.remove('is-active');
     this.scrim.style.opacity = '';
     this.onExit?.();
+  }
+
+  /** Горизонтальный: сдвиг панели вправо (0 — открыта, LAND_W — за краем). */
+  _setX(x) {
+    this.x = x;
+    this.el.style.setProperty('--adv-x', `${x.toFixed(1)}px`);
+  }
+
+  /** Горизонтальный: докатка до x; v — скорость пальца, px/мс (+ — вправо). */
+  _animateX(x, v = 0, done) {
+    this._stop();
+    const x0 = this.x;
+    const D = x - x0;
+    let T = T_SNAP;
+    if (v && Math.sign(v) === Math.sign(D) && Math.abs(D) > 0.5) T = clamp((3 * Math.abs(D)) / Math.abs(v), T_MIN, T_MAX);
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / T);
+      this._setX(x0 + D * (1 - (1 - t) ** 3));
+      if (t < 1) this.anim.raf = requestAnimationFrame(step);
+      else { this.anim = null; done?.(); }
+    };
+    this.anim = { raf: requestAnimationFrame(step) };
   }
 
   /** Высота и сдвиг шторки; от них — прозрачности панелей и подложки. */
@@ -183,6 +230,11 @@ export class AdvSheet {
   /** Встать на высоту state ('closed' | 'mid' | 'max'); v — скорость, px/мс. */
   snapTo(state, v = 0) {
     if (!this.active) return;
+    if (this.landscape) {
+      if (state === 'closed') this._animateX(LAND_W, v, () => this._exit());
+      else this._animateX(0, v);
+      return;
+    }
     const h = this.heightOf(state);
     const close = state === 'closed';
     this._animate({ h, v, linear: close && v < -FLICK, done: close ? () => this._exit() : null });
@@ -195,6 +247,7 @@ export class AdvSheet {
    */
   open(state = 'mid', { fromBelow = false } = {}) {
     this._enter();
+    if (this.landscape) { this._animateX(0); return; }
     const h = this.heightOf(state);
     if (fromBelow) {
       this._set(h, h);
@@ -207,6 +260,7 @@ export class AdvSheet {
   /** Тулбар закрывается целиком (удалили индикатор) — шторка уходит вниз. */
   dismiss() {
     if (!this.active) return;
+    if (this.landscape) { this._animateX(LAND_W, 0, () => this._exit()); return; }
     this._animate({ h: this.h, shift: this.h, done: () => this._exit() });
   }
 
@@ -239,7 +293,7 @@ export class AdvSheet {
   relayout() {
     // открыта клавиатура — шторка стоит как стояла, двигается только
     // содержимое (iOS может на миг поменять размеры окна)
-    if (!this.active || this.anim || this.drag?.active || this.el.classList.contains('is-editing')) return;
+    if (this.landscape || !this.active || this.anim || this.drag?.active || this.el.classList.contains('is-editing')) return;
     if (this.state === 'max' || this.h > this.hmax) this._set(this.hmax, this.shift);
   }
 
@@ -247,6 +301,7 @@ export class AdvSheet {
 
   _start(x, y, target, mouse = false) {
     this._stopScroll();   // касание останавливает докатку прокрутки
+    if (this.landscape) { this._startX(x, y, target, mouse); return; }
     const head = target.closest?.('.charttb__grabber, .slidenav');
     const body = this.active && target.closest?.('.advbody');
     if (!head && !body) return;
@@ -257,6 +312,7 @@ export class AdvSheet {
   _move(x, y, e) {
     const g = this.drag;
     if (!g) return;
+    if (g.land) { this._moveX(x, y, e); return; }
     if (!g.active) {
       const dx = x - g.x0;
       const dy = y - g.y0;
@@ -303,6 +359,7 @@ export class AdvSheet {
 
   _end() {
     const g = this.drag;
+    if (g?.land) { this._endX(); return; }
     this.drag = null;
     if (!g?.active) return;
     // click от этого же касания (палец начал на кнопке) не должен её нажать
@@ -347,6 +404,55 @@ export class AdvSheet {
     else this.snapTo(best, v);
   }
 
+  /* ── Жесты горизонтального режима ──────────────────────────
+     Закрытая колонка: смахивание влево — панель едет за пальцем от правого
+     края. Открытая панель: вправо — уезжает. Вертикаль — прокрутка панели,
+     её не трогаем; карусель, поля и ползунки тянутся сами. */
+  _startX(x, y, target, mouse) {
+    if (!this.active && !this.enabled()) return;
+    if (this.active ? target.closest?.('.slidenav, input, textarea, .sinput, [role="slider"], .palette') : !target.closest?.('.tbb, .charttb__grabber')) return;
+    this.drag = { land: true, x0: x, y0: y, mouse, active: false, samples: [] };
+  }
+
+  _moveX(x, y, e) {
+    const g = this.drag;
+    if (!g.active) {
+      const dx = x - g.x0;
+      const dy = y - g.y0;
+      if (Math.hypot(dx, dy) < SLOP) return;
+      // вертикаль — прокрутка; в открытой панели — только вправо, в колонке — влево
+      if (Math.abs(dy) >= Math.abs(dx) || (this.active ? dx < 0 : dx > 0)) { this.drag = null; return; }
+      this._stop();
+      const wasOpen = this.active;
+      this._enter();
+      g.active = true;
+      g.x0 = x;
+      g.p0 = wasOpen ? this.x : LAND_W;
+    }
+    e?.preventDefault();
+    let px = g.p0 + (x - g.x0);
+    if (px < 0) px *= RUBBER;   // левее открытой — с резиной
+    this._setX(Math.min(LAND_W, px));
+    const now = performance.now();
+    g.samples.push({ t: now, x });
+    while (g.samples.length > 2 && now - g.samples[0].t > VELOCITY_WINDOW) g.samples.shift();
+  }
+
+  _endX() {
+    const g = this.drag;
+    this.drag = null;
+    if (!g?.active) return;
+    const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+    this.el.addEventListener('click', swallow, true);
+    setTimeout(() => this.el.removeEventListener('click', swallow, true), 400);
+    const now = performance.now();
+    const a = g.samples[0];
+    const b = g.samples[g.samples.length - 1];
+    const v = !b || now - b.t > 50 || !a || b.t === a.t ? 0 : (b.x - a.x) / (b.t - a.t);
+    const open = Math.abs(v) > LAND_FLICK ? v < 0 : this.x < LAND_W / 2;
+    this.snapTo(open ? 'max' : 'closed', v);
+  }
+
   _bindGestures() {
     const el = this.el;
     // touch-события, а не pointer: только touchmove с preventDefault
@@ -369,7 +475,7 @@ export class AdvSheet {
     // вниз по нему разворачивает шторку на max, дальше обычная прокрутка;
     // вверх от начала содержимого в max — обратно в mid
     this.body.addEventListener('wheel', (e) => {
-      if (!this.active || this.drag?.active || this.shift) return;
+      if (this.landscape || !this.active || this.drag?.active || this.shift) return;
       const max = this.state === 'max';
       if (e.deltaY > 0 && !max) {
         e.preventDefault();

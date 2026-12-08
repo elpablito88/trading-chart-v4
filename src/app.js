@@ -41,11 +41,13 @@ import { SETTINGS } from './indicators.js';
 import { colorIcon, styleIcon } from './icons.js';
 import { isMenuScrubbing } from './menu.js';
 import { tick } from './haptics.js';
+import { initFsBar } from './fs-bar.js';
+import { initAccounts } from './accounts.js';
+import { initChartSettings } from './chart-settings.js';
 import { PRICE_ICONS } from './icons-price.js';
 import { CATALOG } from './catalog.js';
 import { initTrade, POS_ID } from './trade.js';
 import { initTradeForm } from './trade-form.js';
-import { initChartSettings } from './chart-settings.js';
 import {
   getSeries, TIMEFRAMES, TF_ORDER, RANGES, rangeStart, indexFrom, fmtPrice, fmtPct, fmtVolume, timeAt,
 } from './series.js';
@@ -147,22 +149,65 @@ function renderQuote(s) {
   $('#qChAbs').textContent = fmtPrice(Math.abs(abs), 2);
   $('#qChPct').textContent = fmtPct(pct).replace(/^[+−]/, '');
   $('#qChange').classList.toggle('is-negative', abs < 0);
+  // шапка fullscreen (Chart head → Price): «339,57 ₽ +12,20 ₽ (0,34%)»
+  const sign = abs >= 0 ? '+' : '−';
+  $('#fsPrice').textContent = `${fmtPrice(last, 2)}\u2009₽`;
+  $('#fsChAbs').textContent = `${sign}${fmtPrice(Math.abs(abs), 2)}\u2009₽`;
+  $('#fsChPct').textContent = `(${fmtPct(pct).replace(/^[+−]/, '')}%)`;
+  $('#fsChAbs').parentElement.classList.toggle('is-negative', abs < 0);
   $('#qOpen').textContent = fmtPrice(open, 2);
   $('#qHigh').textContent = fmtPrice(high, 2);
   $('#qLow').textContent = fmtPrice(low, 2);
 }
 
 /* ── Баббл ────────────────────────────────────────────────── */
-/* Chart.Bubble.Mobile (Figma 608:82394, 168 × 48 + хвостик 8): над
-   перекрестием, хвостик — на его вертикали. Показан, пока палец на
-   графике (едет за перекрестием), и остаётся после отпускания. Сверху
-   места нет — встаёт под перекрестие, хвостик вверх. */
+const BW = 168;
+const BOX_H = 48;
+/* Откреплённый баббл: его утащили пальцем — стоит там, куда поставили,
+   без хвостика, пока не вышли из Tracking mode (toDefault, clearAim).
+   Перекрестие двигают — прячется, как обычно, и встаёт обратно на своё
+   место (src/app.js, bubbleDrag ниже).
+   Настройка «Закрепить меню у перекрестия» выключена (src/chart-settings.js)
+   — баббл откреплён сразу: по центру области графика и над шкалой времени
+   в BUBBLE_FREE_GAP, без хвостика, и так же тянется. Куда его поставили,
+   помним и после выхода из Tracking mode — пока не ушли с экрана графика
+   (в прототипе экран один: до перезагрузки) или не переключили настройку. */
+let bubblePos = null;   // { left, top } в координатах графика
+let bubblePinned = true;
+let bubbleMemo = null;  // место откреплённого по настройке баббла
+const BUBBLE_FREE_GAP = 16;
+
+/** Откреплённый баббл — внутри графика с полем 4, как прикреплённый. */
+function clampBubble(left, top) {
+  return {
+    left: Math.round(Math.max(4, Math.min(chart.w - BW - 4, left))),
+    top: Math.round(Math.max(4, Math.min(chart.h - BOX_H - 4, top))),
+  };
+}
+
+/** Место откреплённого баббла: утащили сейчас, запомнили или по умолчанию. */
+function bubbleSpot() {
+  if (bubblePos) return bubblePos;
+  if (bubblePinned) return null;
+  return bubbleMemo ?? {
+    left: (chart.plotW - BW) / 2,
+    top: chart.panesBottom - BUBBLE_FREE_GAP - BOX_H,
+  };
+}
+
 function positionBubble() {
   if (!chart.aim) return;
+  const spot = bubbleSpot();
+  if (spot) {
+    const { left, top } = clampBubble(spot.left, spot.top);
+    bubbleEl.classList.add('is-detached');
+    bubbleEl.classList.remove('is-below');
+    bubbleEl.style.left = `${left}px`;
+    bubbleEl.style.top = `${top}px`;
+    return;
+  }
   const { x, y } = chart.aim;
-  const BW = 168;
-  const BOX_H = 48;
-  const GAP = 20;       // от линии перекрестия до низа баббла (с хвостиком)
+  const GAP = 20;       // от линии перекрестия до низа баббла (Figma: 326→94 при y=114)
 
   let left = Math.round(x - BW / 2);
   left = Math.max(4, Math.min(chart.w - BW - 4, left));
@@ -187,6 +232,21 @@ function hideBubble() {
   bubbleEl.setAttribute('aria-hidden', 'true');
 }
 
+/** Выход из Tracking mode — баббл снова прикреплён к перекрестию
+    (при выключенной настройке место остаётся в bubbleMemo). */
+function attachBubble() {
+  bubblePos = null;
+  bubbleEl.classList.remove('is-detached');
+}
+
+/** «Закрепить меню у перекрестия»: переключили — место забываем. */
+function setBubblePinned(on) {
+  bubblePinned = on;
+  bubbleMemo = null;
+  attachBubble();
+  if (state.mode === MODE.AIM_IDLE && !chart.aimPane) positionBubble();
+}
+
 /* ── Тост ─────────────────────────────────────────────────── */
 let toastTimer = 0;
 function toast(text) {
@@ -200,6 +260,7 @@ function toast(text) {
 function toDefault() {
   state.mode = MODE.DEFAULT;
   hideBubble();
+  attachBubble();
   aimPos = null;
   aimAnchor = null;
   chart.setAim(null);
@@ -335,6 +396,8 @@ const advSheet = new AdvSheet({
     advForm.closeMenu();   // выбор типа линии и меню цены с прошлого раза
     alertForm.close();
     renderAdv();
+    // в горизонтальном режиме карусель до входа скрыта и ширины не знает
+    if (landscape) carousel.layout();
   },
 });
 
@@ -645,6 +708,7 @@ function closeToolbar() {
 
 function clearAim() {
   hideBubble();
+  attachBubble();
   chart.setAim(null);
   syncOhlcBar();
   aimPos = null;
@@ -1144,7 +1208,7 @@ chartEl.addEventListener('pointermove', (ev) => {
     const next = Math.max(M.minPitch, Math.min(M.maxPitch, pinch.pitch0 * (dist / pinch.dist)));
     chart.pitch = next;
     const n = chart.series.length;
-    chart.pan = midX - chart.plotW + M.rightGap + (n - 1 - pinch.index) * next;
+    chart.pan = midX - chart.plotW + chart.rightGap + (n - 1 - pinch.index) * next;
     chart.pan = chart.clampPan(chart.pan);
     chart.invalidate();
     return;
@@ -1278,9 +1342,55 @@ chartEl.addEventListener('pointerup', endPointer);
 chartEl.addEventListener('pointercancel', endPointer);
 chartEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
+/* ── Баббл: открепление и перетаскивание ──────────────────────
+   Палец лёг на баббл (на кнопку тоже) и сдвинулся дальше BUBBLE_SLOP —
+   это перетаскивание: баббл открепляется от перекрестия (хвостик
+   пропадает) и идёт за пальцем, кнопка под пальцем не срабатывает. Без
+   сдвига — обычный тап по кнопке. Захват указателя — только с начала
+   перетаскивания: взятый сразу, он увёл бы click с кнопки на баббл. */
+const BUBBLE_SLOP = 6;
+let bubbleDrag = null;
+let bubbleSwallow = false;
+bubbleEl.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();   // график касание не видит: перекрестие стоит
+  if (!e.isPrimary || !bubbleEl.classList.contains('is-open')) return;
+  bubbleDrag = {
+    id: e.pointerId, x0: e.clientX, y0: e.clientY, active: false,
+    left: bubbleEl.offsetLeft, top: bubbleEl.offsetTop + (bubbleEl.classList.contains('is-below') ? 8 : 0),
+  };
+});
+window.addEventListener('pointermove', (e) => {
+  const d = bubbleDrag;
+  if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.x0;
+  const dy = e.clientY - d.y0;
+  if (!d.active) {
+    if (Math.hypot(dx, dy) < BUBBLE_SLOP) return;
+    d.active = true;
+    try { bubbleEl.setPointerCapture(d.id); } catch { /* синтетические события */ }
+    if (!bubbleEl.classList.contains('is-detached')) tick();   // открепился
+    bubbleEl.classList.add('is-detached', 'is-dragging');
+  }
+  bubblePos = clampBubble(d.left + dx, d.top + dy);
+  if (!bubblePinned) bubbleMemo = bubblePos;
+  positionBubble();
+});
+const endBubbleDrag = (e) => {
+  const d = bubbleDrag;
+  if (!d || e.pointerId !== d.id) return;
+  bubbleDrag = null;
+  if (!d.active) return;
+  bubbleEl.classList.remove('is-dragging');
+  // click от этого касания не должен нажать кнопку, над которой отпустили
+  bubbleSwallow = true;
+  setTimeout(() => { bubbleSwallow = false; }, 0);
+};
+window.addEventListener('pointerup', endBubbleDrag);
+window.addEventListener('pointercancel', endBubbleDrag);
+
 /* ── Баббл: действия ──────────────────────────────────────── */
-bubbleEl.addEventListener('pointerdown', (e) => e.stopPropagation());
 bubbleEl.addEventListener('click', (ev) => {
+  if (bubbleSwallow) { bubbleSwallow = false; return; }
   const btn = ev.target.closest('.bubble__btn');
   if (!btn) return;
   if (!chart.aim) return;
@@ -1900,7 +2010,10 @@ priceSelectEl.addEventListener('click', (e) => {
 
 /* ── OHLC над графиком (вариант Б, Figma 1608:84096) ───────── */
 const chartPanelEl = $('#chartPanel');
-const ohlcEls = Object.fromEntries([...$('#ohlcBar').querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
+// те же поля — в шапке fullscreen (Chart.FullScreen.Tracking, 6128:245339)
+const ohlcEls = {};
+for (const n of document.querySelectorAll('.ohlcbar [data-k]')) (ohlcEls[n.dataset.k] ??= []).push(n);
+const setOhlc = (k, text) => { for (const n of ohlcEls[k]) n.textContent = text; };
 const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const MONTHS = ['янв.', 'февр.', 'марта', 'апр.', 'мая', 'июня', 'июля', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
 
@@ -1912,7 +2025,6 @@ function fmtOhlcDate(sec, tf) {
   return `${head} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
-const fsEls = Object.fromEntries([...$('#fsHead').querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
 const rowEls = Object.fromEntries([...$('#ohlcRow').querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
 chart.legendOffset = 20;
 function syncOhlcRow() {
@@ -1928,36 +2040,182 @@ function syncOhlcRow() {
 }
 function syncOhlcBar() {
   syncOhlcRow();
-  const fs = screenEl.classList.contains('is-fs');
-  const on = false && !!chart.aim;
-  chartPanelEl.classList.toggle('is-tracking', on && !fs);
-  if (fs) fillOhlc(fsEls, chart.aim ? chart.aimBar : chart.series.length - 1, chart.aim ? chart.aimIndex : chart.series.length - 1);
-  if (!on || fs) return;
-  fillOhlc(ohlcEls, chart.aimBar, chart.aimIndex);
-}
-function fillOhlc(ohlcEls, i, at) {
+  const aim = !!chart.aim;
+  const on = aim && document.documentElement.dataset.variant === 'b';
+  chartPanelEl.classList.toggle('is-tracking', on);
+  // fullscreen: котировку в шапке сменяет OHLC в обоих вариантах
+  const fsOn = aim && fullscreen;
+  if (fsHeadEl.classList.contains('is-tracking') !== fsOn) {
+    fsHeadEl.classList.toggle('is-tracking', fsOn);
+    syncLegendTop();
+  }
+  if (!on && !fsOn) return;
   const s = chart.series;
   if (!s || !s.length) return;
+  // в пустой зоне за последней свечой цены — последние, дата — под линией
+  const i = chart.aimBar;
   const abs = s.c[i] - s.o[i];
   const pct = (abs / s.o[i]) * 100;
   // знак и цвет — по тому, что видно: изменение, округлённое до 0,00, —
   // нулевое, без знака и серым (text/base/secondary)
   const dir = Math.sign(Math.round(abs * 100));
   const sign = dir > 0 ? '+' : dir < 0 ? '−' : '';
-  ohlcEls.o.textContent = fmtPrice(s.o[i], 2);
-  ohlcEls.c.textContent = fmtPrice(s.c[i], 2);
-  ohlcEls.h.textContent = fmtPrice(s.h[i], 2);
-  ohlcEls.l.textContent = fmtPrice(s.l[i], 2);
-  ohlcEls.abs.textContent = sign + fmtPrice(Math.abs(abs), 2);
-  ohlcEls.pct.textContent = `${sign}${fmtPrice(Math.abs(pct), 2)}%`;
-  for (const k of ['abs', 'pct']) {
-    ohlcEls[k].classList.toggle('is-up', dir > 0);
-    ohlcEls[k].classList.toggle('is-down', dir < 0);
-    ohlcEls[k].classList.toggle('is-flat', dir === 0);
+  setOhlc('o', fmtPrice(s.o[i], 2));
+  setOhlc('c', fmtPrice(s.c[i], 2));
+  setOhlc('h', fmtPrice(s.h[i], 2));
+  setOhlc('l', fmtPrice(s.l[i], 2));
+  setOhlc('abs', sign + fmtPrice(Math.abs(abs), 2));
+  setOhlc('pct', `${sign}${fmtPrice(Math.abs(pct), 2)}%`);
+  for (const n of [...ohlcEls.abs, ...ohlcEls.pct]) {
+    n.classList.toggle('is-up', dir > 0);
+    n.classList.toggle('is-down', dir < 0);
+    n.classList.toggle('is-flat', dir === 0);
   }
-  ohlcEls.v.textContent = fmtVolume(s.v[i]).replace('K', 'k');   // в макете «662k»
-  ohlcEls.date.textContent = fmtOhlcDate(timeAt(s, at), s.tf);
+  setOhlc('v', fmtVolume(s.v[i]).replace('K', 'k'));   // в макете «662k»
+  setOhlc('date', fmtOhlcDate(timeAt(s, chart.aimIndex), s.tf));
 }
+
+/* ── Fullscreen (Figma секция FullScreen, 4775:112155) ─────────
+   Кнопка «Во весь экран» в панели над графиком (А и Б) — график от
+   статус-бара до нижнего тулбара, поверх — шапка с тикером, счётом и
+   котировкой (styles.css, .is-fullscreen). Выход — ✕ в шапке или Escape. */
+const fsHeadEl = $('#fsHead');
+let fullscreen = false;
+// нижний тулбар: страницы «график» и «торговля» свайпом
+const fsBar = initFsBar($('#fsBar'), { onPage: () => tick() });
+// смена счёта: бейдж в шапке и плашка на странице «торговля» (src/accounts.js)
+const accounts = initAccounts({
+  root: screenEl,
+  notice: toast,
+  onChange: (a, icon) => {
+    $('.fsbadge.is-account [data-account-name]').textContent = a.name;
+    $('.fsbadge.is-account .fsbadge__icon').innerHTML = ICONS[icon];
+    $('.fsacct__icon').innerHTML = ICONS[icon];
+    fsBar.setAccountName(a.name);
+  },
+});
+for (const b of document.querySelectorAll('[data-account-btn]')) b.addEventListener('click', () => accounts.open());
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !accounts.isOpen()) return;
+  e.preventDefault();   // fullscreen по этому Escape не закрываем
+  accounts.close();
+});
+// настройки графика: шестерёнка в панели над графиком (Б), «Настройки» в
+// тулбаре (А) и шестерёнка нижнего тулбара fullscreen (src/chart-settings.js)
+const chartSettings = initChartSettings({
+  root: screenEl,
+  chart,
+  styleSheet,
+  onType: () => renderType(),
+  onPin: (on) => setBubblePinned(on),
+  // верх клавиатуры: своя цифровая на компьютере, системная на телефоне
+  kbTop() {
+    if (keypad.isOpen()) return screenEl.getBoundingClientRect().bottom - KEYPAD_H;
+    const vb = window.visualViewport;
+    return touchKeyboard && vb ? vb.offsetTop + vb.height : null;
+  },
+});
+for (const b of document.querySelectorAll('[data-settings-btn]')) b.addEventListener('click', () => { tick(); chartSettings.open(); });
+// ушли с экрана графика на другую вкладку инструмента — место баббла,
+// откреплённого настройкой, забываем (вкладки в прототипе — заглушки)
+for (const t of document.querySelectorAll('.tab')) {
+  t.addEventListener('click', () => { if (!t.classList.contains('is-active')) bubbleMemo = null; });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !chartSettings.isOpen()) return;
+  e.preventDefault();
+  // поверх настроек может быть шторка стилей — сначала она
+  if (styleSheet.isOpen()) styleSheet.close();
+  else chartSettings.close();
+});
+// Легенда — под Chart head: Ticker 32 + Price 28 (Body 14, py 4); в
+// перекрестии Ticker 32 + OHLC 48 (py 4)
+const FS_LEGEND_TOP = 60;
+const FS_LEGEND_TOP_TRACKING = 80;
+
+/** Где начинается легенда на канве (src/chart.js, drawIndicatorLegend). */
+function syncLegendTop() {
+  chart.legendTop = !fullscreen ? 0 : fsHeadEl.classList.contains('is-tracking') ? FS_LEGEND_TOP_TRACKING : FS_LEGEND_TOP;
+  chart.invalidate();
+}
+
+function setFullscreen(on) {
+  if (fullscreen === on) return;
+  fullscreen = on;
+  screenEl.classList.toggle('is-fullscreen', on);
+  chart.full = on;
+  syncOhlcBar();
+  syncLegendTop();
+  // размер графика меняется — ResizeObserver ниже пересчитает канву и
+  // перекрестие; до него кадр с прежним размером не рисуем
+  chart.resize();
+}
+
+for (const b of document.querySelectorAll('[data-fs-btn]')) {
+  b.addEventListener('click', () => { tick(); setFullscreen(true); });
+}
+$('#fsClose').addEventListener('click', () => { tick(); setFullscreen(false); });
+// шапка и ✕ лежат внутри графика: касание по ним — не жест графика
+for (const el of [fsHeadEl, $('#fsClose')]) el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.stopPropagation(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !fullscreen || landscape || e.defaultPrevented) return;
+  if (document.querySelector('.sheet.is-open') || state.mode !== MODE.DEFAULT) return;
+  setFullscreen(false);
+});
+
+/* ── Горизонтальный режим (Figma FullScreen.Landscape, 6133:403910) ──────
+   Телефон повернули — тот же fullscreen, но перестроенный: график от края до
+   края (под Dynamic Island тоже), шапка без заливки и Fade 64 от верха,
+   тулбар — колонкой справа, настройки — панелью 400 справа, шторки — справа
+   шириной 400 (styles.css, .is-landscape). ✕ нет: выход — повернуть обратно,
+   и экран вернётся в тот режим, в котором был до поворота.
+   Высота до 500 — это телефон: на компьютере окно тоже шире, чем выше, но
+   экран там остаётся портретным макетом. */
+const landMQ = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+let landscape = false;
+let landFlip = false;
+let fullBeforeLand = false;
+/* Какой стороной повернули. safe-area в горизонтали iOS отдаёт одинаковой
+   слева и справа, сторону выреза по ней не узнать — берём ориентацию:
+   window.orientation 90 (landscape-primary) — верх телефона слева, вырез
+   слева, как в макете; −90 (landscape-secondary) — вырез справа. */
+function landFlipped() {
+  if (typeof window.orientation === 'number') return window.orientation === -90;
+  return screen.orientation?.type === 'landscape-secondary';
+}
+function applyLandscape() {
+  const on = landMQ.matches;
+  // на Android отступы со всех сторон 16 — сторона поворота не важна
+  const flip = on && !screenEl.classList.contains('is-android') && landFlipped();
+  if (on === landscape && flip === landFlip) return;
+  if (on !== landscape) {
+    landscape = on;
+    // настройки и тулбар меняют форму — открытую шторку настроек закрываем
+    advSheet.reset();
+    closePalette();
+    if (on) {
+      fullBeforeLand = fullscreen;
+      setFullscreen(true);
+    }
+    screenEl.classList.toggle('is-landscape', on);
+    chart.land = on;
+    advSheet.landscape = on;
+    fsBar.setLandscape(on);
+    indUI.placeFoot();
+    if (!on && !fullBeforeLand) setFullscreen(false);
+  }
+  // вырез справа: отступы 56 / 20 меняются местами (styles.css, .is-land-flip)
+  landFlip = flip;
+  screenEl.classList.toggle('is-land-flip', flip);
+  chart.landFlip = flip;
+  chart.resize();
+}
+landMQ.addEventListener('change', applyLandscape);
+// поворот на 180° из одной горизонтали в другую медиазапрос не меняет
+addEventListener('orientationchange', applyLandscape);
+screen.orientation?.addEventListener?.('change', applyLandscape);
+// первый вызов — после того, как модуль дочитан: палитра объявлена ниже
+queueMicrotask(applyLandscape);
 
 /* ── Шторка стилей линии, вариант Б (src/style-sheet.js; создаётся в начале
    файла — closePalette зовут и при запуске) ───── */
@@ -2604,6 +2862,8 @@ function sheetSwipe(el) {
   const start = (y, target, x = 0) => {
     // тел у шторки может быть несколько (вкладки «Добавить индикатор») — берём то, где палец
     d = { x0: x, y0: y, last: y, t: performance.now(), v: 0, active: false, target, body: target?.closest?.('.sheet__body') };
+    // в горизонтали вкладка «На графике» прокручивается целиком, с футером
+    d.pane = target?.closest?.('.indpane');
   };
   const move = (y, e, x = 0) => {
     if (!d) return;
@@ -2614,7 +2874,7 @@ function sheetSwipe(el) {
       const dx = x - d.x0;
       if (Math.hypot(dx, dy) < SHEET_SLOP) return;
       if (!isSheetDrag(dx, dy, d.target)) { d = null; return; }
-      if (dy < 0 || d.body?.scrollTop > 0) { d = null; return; }
+      if (dy < 0 || d.body?.scrollTop > 0 || d.pane?.scrollTop > 0) { d = null; return; }
       d.active = true;
       d.y0 = y;
       panel.style.transition = 'none';
@@ -2662,8 +2922,9 @@ const renderTf = () => {
   for (const b of tfBtns) b.textContent = state.tf;
   for (const b of tfSheetEl.querySelectorAll('[data-tf]')) b.setAttribute('aria-selected', String(b.dataset.tf === state.tf));
 };
+// период — в двух местах: полоса под графиком и шторка таймфреймов
 const renderRange = () => {
-  for (const b of $('#rangeTrack').children) b.classList.toggle('is-active', b.dataset.range === state.range);
+  for (const b of document.querySelectorAll('.range-btn')) b.classList.toggle('is-active', b.dataset.range === state.range);
 };
 
 (function buildTfSheet() {
@@ -2675,11 +2936,37 @@ const renderRange = () => {
         ${TF_ORDER.filter((tf) => TIMEFRAMES[tf].group === g)
           .map((tf) => `<button class="tfsheet__btn" type="button" role="option" data-tf="${tf}">${tf}</button>`).join('')}
       </div>
-    </div>`).join('');
+    </div>`).join('') + `
+    <!-- Диапазон дат (Menu.Type.Mobile 6136:653579, Range and Span) — в шторке
+         всегда, не только в fullscreen; под графиком полоса остаётся -->
+    <div class="tfsheet__section tfsheet__range">
+      <div class="tfsheet__title">Диапазон дат</div>
+      <div class="rangespan__track" id="tfRangeTrack">
+        ${[...$('#rangeTrack').children]
+          .map((b) => `<button class="range-btn" type="button" data-range="${b.dataset.range}">${b.dataset.range}</button>`).join('')}
+      </div>
+    </div>`;
 })();
 
-for (const b of tfBtns) b.addEventListener('click', () => { renderTf(); openSheet(tfSheetEl); });
+// выбранный период — в поле зрения ленты (5Y и ALL за правым краем)
+function revealRange() {
+  const track = $('#tfRangeTrack');
+  const b = track.querySelector('.range-btn.is-active');
+  if (!b) { track.scrollLeft = 0; return; }
+  const l = b.offsetLeft - track.offsetLeft;
+  if (l < track.scrollLeft || l + b.offsetWidth > track.scrollLeft + track.clientWidth) {
+    track.scrollLeft = l + b.offsetWidth / 2 - track.clientWidth / 2;
+  }
+}
+
+for (const b of tfBtns) b.addEventListener('click', () => { renderTf(); renderRange(); openSheet(tfSheetEl); revealRange(); });
 tfSheetEl.addEventListener('click', (e) => {
+  const r = e.target.closest('.range-btn');
+  if (r) {
+    if (r.dataset.range !== state.range) { tick(); applyRange(r.dataset.range); }
+    setTimeout(() => closeSheet(tfSheetEl), SHEET_HOLD);
+    return;
+  }
   const b = e.target.closest('[data-tf]');
   if (!b) return;
   if (b.dataset.tf !== state.tf) {
@@ -2776,6 +3063,10 @@ typeListEl.addEventListener('click', (e) => {
 // Кнопки «Купить» / «Продать» под графиком — покупка и продажа по рынку:
 // это другой флоу, в прототипе его нет. С новой заявкой с графика
 // (лимитной, из баббла) их не связываем — обработчика нет намеренно.
+// торговая страница нижнего тулбара fullscreen (src/fs-bar.js) — тоже рынок
+for (const b of document.querySelectorAll('.fsbar__trade')) {
+  b.addEventListener('click', () => { tick(); toast(`${b.getAttribute('aria-label')} — рыночная заявка`); });
+}
 /* ── Индикаторы: кнопка fx, каталог, менеджер (вариант А — шторка,
    Б — вкладка «На графике»), снекбар ── */
 const indUI = initIndicatorsUI({
@@ -2784,32 +3075,18 @@ const indUI = initIndicatorsUI({
   getTf: () => state.tf,
 });
 
-/* ── Полноэкранный график (Figma Proto 5, «Full screen») ──
-   Шапка, таббар и кнопки заявки уходят; панель инструментов — под график,
-   над периодами; иконка — «свернуть». */
-const fsBtn = $('#fsBtn');
-const FS_MAX = fsBtn.innerHTML;
-const FS_MIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
-function setFullscreen(on) {
-  fsBtn.innerHTML = on ? FS_MIN : FS_MAX;
-  screenEl.classList.toggle('is-fs', on);
-  chart.legendOffset = on ? 0 : 20;
-  fsBtn.setAttribute('aria-label', on ? 'Свернуть' : 'Во весь экран');
-  fsBtn.classList.toggle('is-on', on);
-  syncOhlcBar();
-  requestAnimationFrame(() => { chart.resize(); chart.invalidate(); });
-}
-fsBtn.addEventListener('click', () => setFullscreen(!screenEl.classList.contains('is-fs')));
-
-for (const b of document.querySelectorAll('.tool-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]), .cp-btn:not([data-type-btn]):not([data-ind-btn]):not([data-set-btn]):not(#fsBtn), .tab, .icon-btn:not(#headerBell):not([data-new-session])')) {
+for (const b of document.querySelectorAll('.tool-btn:not([data-type-btn]):not([data-ind-btn]):not([data-fs-btn]):not([data-settings-btn]), .cp-btn:not([data-type-btn]):not([data-ind-btn]):not([data-fs-btn]):not([data-settings-btn]), .tab, .icon-btn:not(#headerBell):not([data-new-session]), [data-stub]')) {
   b.addEventListener('click', () => {
     const l = b.getAttribute('aria-label') || b.textContent.trim();
     if (l) toast(l);
   });
 }
 
-/* ── Настройки графика: высота и скролл экрана (src/chart-settings.js) ── */
-const settings = initChartSettings({ chart, screenEl, openSheet, closeSheet, tick });
+/* Прокрутка экрана под график выше стандартного (колонка .scroller): её
+   включала высота графика из прежней шторки настроек (FTD-31941). В новых
+   настройках (src/chart-settings.js) высоты нет — график стандартный,
+   экран не скроллится; жест вертикального скролла остаётся выключенным. */
+const settings = { canScroll: () => false, vscrollStart() {}, vscrollMove() {}, vscrollEnd() {} };
 
 /* ── Часы в статус-баре ───────────────────────────────────── */
 function tickClock() {
@@ -2902,6 +3179,7 @@ applyPanelRadius(screenEl);   // окно палитры и шторка — к�
 // тулбару нужен дополнительный отступ (см. --android-pb в styles.css)
 const isAndroid = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
 screenEl.classList.toggle('is-android', isAndroid);
+chart.android = isAndroid;   // горизонталь: слева 16, а не safe zone 56
 
 tickClock();
 setInterval(tickClock, 15000);
