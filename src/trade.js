@@ -722,16 +722,9 @@ export function initTrade({ chart, getSwingSeries }) {
     const tw = chart._tnumWidth(t);
     return { text: t, tw, right, unit, left: right - (2 + tw + 2 + 8 + 2), color: v >= 0 ? TONE.pos.pct : TONE.neg.pct };
   }
-  /* PnL в рублях (настройка «PnL позиции в %» выключена): сокращённо —
-     «+12,4 тыс», «−1,2 млн», как на платформе; full — до копеек */
-  const sign = (v) => (v >= 0 ? '+' : '−');
-  function rubText(v, full) {
-    const a = Math.abs(v);
-    if (full || a < 1e3) return `${sign(v)}${fmtPrice(a, full ? 2 : 0, true)}`;
-    const [d, w] = a >= 1e9 ? [1e9, 'млрд'] : a >= 1e6 ? [1e6, 'млн'] : [1e3, 'тыс'];
-    const n = a / d;
-    return `${sign(v)}${(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toString().replace('.', ',')} ${w}`;
-  }
+  /* PnL в рублях (настройка «PnL позиции в %» выключена) — полностью,
+     до копеек, с разрядами: «+12 345,67» */
+  const rubText = (v) => `${v >= 0 ? '+' : '−'}${fmtPrice(Math.abs(v), 2, true)}`;
   const pnlPct = () => !!chart.look.pnlPct;
   // результат на нажатой линии TP / SL: рубли или %
   const resultOf = (o, right) => (o.money && !pnlPct() ? pctOf(o.money(), right, '₽', rubText(o.money())) : pctOf(o.pct(), right));
@@ -818,9 +811,8 @@ export function initTrade({ chart, getSwingSeries }) {
   }
 
   /* позиция: [лоты›] + результат, зелёный в плюсе, красный в минусе.
-     По умолчанию в рублях: сокращённо («+12,4 тыс ₽»), у выделенной
-     позиции — полностью, до копеек. «PnL позиции в %» в настройках
-     графика — в процентах, как раньше. */
+     По умолчанию в рублях, полностью до копеек («+12 345,67 ₽»).
+     «PnL позиции в %» в настройках графика — в процентах, как раньше. */
   function drawPosition() {
     const y = chart.yOf(POS.entry); if (!visible(y)) return;
     const pc = pctAt(null, cur()); const rub = pnlAt(null, cur(), POS.lots);
@@ -835,7 +827,7 @@ export function initTrade({ chart, getSwingSeries }) {
     // выделенная позиция — подложка 8 цвета результата, как у выделенной линии
     if (on) { c.fillStyle = (long ? TONE.pos : TONE.neg).tint; chart._roundRect(0, y - 4, chart.plotW, 8, 4); c.fill(); }
     const b = chart._badge(4, y, String(POS.lots), fill, '#FFFFFF', 12, 600, -0.12, 1);
-    const s = pnlPct() ? `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%` : `${rubText(rub, on)}\u2009₽`;
+    const s = pnlPct() ? `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%` : `${rubText(rub)}\u2009₽`;
     chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
     chart._roundRect(b.right + 4, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
     text(s, b.right + 4 + cw / 2, y, 9, 400, up ? COL.tp.txt : COL.sl.txt);
