@@ -98,6 +98,8 @@ window.__finamChart = chart; // для отладки в консоли
 // выделенный объект открывает тулбар выделения — как алерт (режим TRADE)
 const trade = initTrade({ chart, getSwingSeries: () => getSeries('H1') });
 window.__trade = trade;
+// для проверок: выделить объект торговли, перерисовать тулбар, подтвердить
+window.__ui = { select: (id) => selectTrade(id), sync: () => syncToolbar({ animate: false }), confirm: () => confirmTrade(), account: (i) => switchAccount(i) };
 
 // Inter грузится с font-display: swap — первый кадр канвы может уйти
 // системным шрифтом. После загрузки сбрасываем кэш ширины цифр и
@@ -1783,6 +1785,16 @@ const tradeForm = initTradeForm({
 });
 // линию тянут на графике — карусель, панель и форма за ней
 trade.onChange = () => syncToolbar({ animate: false });
+// биржа ответила на заявку: статус сменился — обновить выделенную;
+// отклонила — заявка пропала с графика, снекбар с причиной
+trade.onEvent = (e) => {
+  if (e.kind === 'reject') {
+    if (state.mode === MODE.TRADE && !trade.get()) deselect();
+    indUI.snackbar(e.text);
+    return;
+  }
+  if (state.mode === MODE.TRADE) syncToolbar({ animate: false });
+};
 
 /** Можно ли применить: что-то поменяли и уровни со своей стороны от цены. */
 function tradeReady(o) {
@@ -1792,11 +1804,12 @@ function tradeReady(o) {
     return o.dirty && lotsOk && o.levels.every((l) => trade.validLevel(POS_ID, l.kind, l.price))
       && ['tp', 'sl'].every((k) => trade.validLevel(POS_ID, k, o[k].price));
   }
+  // заявки — ещё и проверки счёта (деньги, шорт); в отправке — ждём биржу
   if (o.kind === 'draft') {
-    return o.lots >= 1 && ['tp', 'sl'].every((k) => trade.validLevel('draft', k, o[k]));
+    return o.lots >= 1 && !o.check && ['tp', 'sl'].every((k) => trade.validLevel('draft', k, o[k]));
   }
   if (!o.dirty) return false;
-  if (o.kind === 'order') return o.lots >= 1;
+  if (o.kind === 'order') return o.lots >= 1 && !o.check && o.status !== 'sending';
   return lotsOk && trade.validLevel(o.id, o.kind, o.price) && trade.validLevel(o.id, o.pair.kind, o.pair.price) && o.lots >= 1;
 }
 
@@ -1832,7 +1845,8 @@ function syncTradeBar(o) {
   ok.disabled = !ready;
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
-  wide.textContent = draft ? `Заявка на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
+  // покупка выше рынка / продажа ниже — стоп-заявка (src/trade.js, typeAt)
+  wide.textContent = draft ? `${o.otype === 'stop' ? 'Стоп-заявка' : 'Заявка'} на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
   // широкая кнопка в шторке: «Подтвердить» — брендовая жёлтая (не зелёная
   // и не красная во всю ширину); цвет стороны — только у «Заявка на …»
   wide.classList.toggle('is-buy', draft && buy);

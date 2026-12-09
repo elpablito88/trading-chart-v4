@@ -233,3 +233,8 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 
 /* «Добавить Take-Profit / Stop-Loss» в шторке позиции — частичные уровни */
 .tradeadd .advlist__label { color: var(--text-brand-default); font-weight: 500; }
+
+/* Срок действия заявки — подпись и сегменты (Finam Trade API:
+   time_in_force / valid_before) */
+.tradetif { gap: 8px; }
+.tradecap { margin: 0; padding: 0 16px; font-size: 12px; line-height: 17px; letter-spacing: -.05px; color: var(--text-base-secondary); }

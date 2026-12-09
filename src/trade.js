@@ -50,6 +50,20 @@ const BODY = '#27272F';
 const BG = '#1A1A1F';
 
 export const r2 = (v) => Math.round(v * 100) / 100;
+
+/* ── По Finam Trade API (docs/finam-trade-api.md) ─────────────
+   Срок заявки: обычная — time_in_force (DAY / GOOD_TILL_CANCEL), условная и
+   SL / TP — valid_before (END_OF_DAY / GOOD_TILL_CANCEL / GOOD_TILL_DATE). */
+const inWeek = () => { const d = new Date(Date.now() + 7 * 864e5); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+export const TIF = () => [['day', 'День'], ['gtc', 'До отмены'], ['date', `До ${inWeek()}`]];
+export const TIF_TEXT = { day: 'до конца дня', gtc: 'до отмены', date: 'до даты' };
+// ценовой коридор биржи: заявку дальше ±20 % от рынка биржа отклонит
+// (ORDER_STATUS_REJECTED_BY_EXCHANGE)
+const BAND = 0.2;
+// GetAssetParams.shortable — на ИИС в прототипе шорт недоступен
+const shortableOn = (accId) => accId !== 'iis';
+// статусы заявки (OrderStatus) — подписи
+export const STATUS_TEXT = { sending: 'Отправка…', new: 'Активна', partial: 'Частично исполнена', watching: 'Ожидает активации' };
 export const KIND_LABEL = { tp: 'Take-Profit', sl: 'Stop-Loss' };
 // цвет типа в карусели — text/positive/default и text/negative/default
 const POSC = 'var(--text-positive-default)';
@@ -70,10 +84,11 @@ export function initTrade({ chart, getSwingSeries }) {
   let POS = null;
   let seq = 0;
   let selId = null;
-  let draft = null;         // { side, type: 'limit' | 'market', price, lots, tp, sl }
+  let draft = null;         // { side, type: 'limit' | 'market', price, lots, tp, sl, tif }
   const edits = new Map();  // id → { price?, lots? } (price: null — снять)
   let drag = null;
   let onChange = () => {};
+  let onEvent = () => {};   // статус заявки сменился / биржа отклонила — src/app.js
 
   const cur = () => chart.lastPrice();
 
@@ -93,12 +108,13 @@ export function initTrade({ chart, getSwingSeries }) {
     const C = cur(); const S = swing();
     const lots = Math.round(u(2, 20)) * 10;
     const entry = r2(long ? C - S * u(0.3, 0.38) : C + S * u(0.3, 0.38));
-    const lv = (kind, price, l) => ({ id: `L${++seq}`, kind, price: r2(price), lots: l });
+    const lv = (kind, price, l) => ({ id: `L${++seq}`, kind, price: r2(price), lots: l, tif: 'gtc' });
     const away = (k) => ((k === 'tp') === long ? 1 : -1);    // TP лонга выше, шорта ниже
     // новая сессия: у позиции только стоп-лосс (TP ставят сами — «+TP»
     // у позиции) и одна выставленная заявка — докупка между позицией и рынком
     const levels = [lv('sl', entry + away('sl') * S * u(0.12, 0.3), lots)];
-    const ord = (side, k) => ({ id: `O${++seq}`, side, price: r2(C + (side === 'buy' ? -1 : 1) * S * k), lots: Math.round(u(1, 5)) * 10 });
+    // заявка частично исполнена: 10 лот из 20–50 (executed / remaining_quantity)
+    const ord = (side, k) => ({ id: `O${++seq}`, side, price: r2(C + (side === 'buy' ? -1 : 1) * S * k), lots: Math.round(u(2, 5)) * 10, filled: 10, type: 'limit', tif: 'gtc', status: 'partial' });
     const orders = [ord(long ? 'buy' : 'sell', u(0.18, 0.21))];
     return { side: long ? 'long' : 'short', lots, entry, levels, orders };
   }
@@ -186,20 +202,46 @@ export function initTrade({ chart, getSwingSeries }) {
     return { kind: ok, lv: opps[same.indexOf(lv)] || opps[0] || null };
   }
   const pairKey = (lv) => { const p = pairOf(lv); return p.lv ? p.lv.id : `new:${lv.id}`; };
+  // поля правки: цена, лоты, TP / SL заявки, срок (tif); у SL — лимитная
+  // цена исполнения (lim), у TP — защитный спред в % (spread)
+  const FIELDS = { price: null, lots: 0, tp: null, sl: null, tif: null, lim: null, spread: null };
   const eff = (id, base) => {
-    const e = edits.get(id);
-    return {
-      price: e && 'price' in e ? e.price : base?.price ?? null,
-      lots: e && 'lots' in e ? e.lots : base?.lots ?? 0,
-      tp: e && 'tp' in e ? e.tp : base?.tp ?? null,
-      sl: e && 'sl' in e ? e.sl : base?.sl ?? null,
-    };
+    const e = edits.get(id); const o = {};
+    for (const k in FIELDS) o[k] = e && k in e ? e[k] : base?.[k] ?? FIELDS[k];
+    return o;
   };
   const dirtyOne = (id, base) => {
     const e = edits.get(id); if (!e) return false;
-    return ('price' in e && e.price !== (base?.price ?? null)) || ('lots' in e && e.lots !== (base?.lots ?? 0))
-      || ('tp' in e && e.tp !== (base?.tp ?? null)) || ('sl' in e && e.sl !== (base?.sl ?? null));
+    return Object.keys(FIELDS).some((k) => k in e && e[k] !== (base?.[k] ?? FIELDS[k]));
   };
+  /* ── Тип заявки по цене ──────────────────────────────────────
+     Покупка выше рынка и продажа ниже — стоп-заявка (ORDER_TYPE_STOP,
+     STOP_CONDITION_LAST_UP / LAST_DOWN): лимитная там исполнилась бы сразу.
+     Ниже рынка покупка и выше продажа — лимитная. */
+  const typeAt = (side, price) => ((side === 'buy' ? price > cur() : price < cur()) ? 'stop' : 'limit');
+  // у выставленной — свой тип; цену правят — какой станет после перевыставления
+  const otype = (o) => { const e = eff(o.id, o); return e.price !== o.price ? typeAt(o.side, e.price) : o.type || 'limit'; };
+  const sideWord = (side, type) => (type === 'stop' ? (side === 'buy' ? 'Стоп-покупка' : 'Стоп-продажа') : side === 'buy' ? 'Покупка' : 'Продажа');
+  /* ── Проверки счёта ──────────────────────────────────────────
+     Перед отправкой, как GetAccount / GetAssetParams: хватает ли свободных
+     денег (на открытие: докупка лонга, новый шорт) и разрешён ли шорт на
+     счёте (shortable). Закрытие своей позиции денег не требует.
+     Возвращает текст ошибки или null. */
+  function checkOrder(id) {
+    const o = id === 'draft' ? draft : orderById(id); if (!o) return null;
+    const e = id === 'draft' ? o : eff(id, o);
+    const price = id === 'draft' && o.type === 'market' ? cur() : e.price;
+    const lots = e.lots - (o.filled || 0);
+    const acc = ACCS[accIdx];
+    const have = POS.side === (o.side === 'buy' ? 'short' : 'long') ? POS.lots : 0;   // закрывает свою позицию
+    const open = Math.max(0, lots - have);
+    if (o.side === 'sell' && open > 0 && !shortableOn(acc.id)) {
+      return have ? `Шорт на этом счёте недоступен: продать можно не больше ${have} лот` : 'Шорт на этом счёте недоступен: продавать нечего';
+    }
+    const need = open * price * LOT; const avail = acc.bal ?? 0;
+    if (need > avail) return `Недостаточно средств: нужно ${fmtPrice(need, 2, true)} ₽, доступно ${fmtPrice(avail, 2, true)} ₽`;
+    return null;
+  }
   function dirty(id) {
     if (id === POS_ID) return POS.levels.some((l) => l.isNew || dirtyOne(l.id, l))
       || ['tp', 'sl'].some((k) => !firstLv(k) && dirtyOne(`pos:${k}`, null));
@@ -212,7 +254,7 @@ export function initTrade({ chart, getSwingSeries }) {
 
   /** Объект для формы и тулбара — с черновыми значениями. */
   function get(id = selId) {
-    if (id === 'draft') return draft ? { id, kind: 'draft', ...draft } : null;
+    if (id === 'draft') return draft ? { id, kind: 'draft', ...draft, otype: typeAt(draft.side, draft.type === 'market' ? cur() : draft.price), check: checkOrder('draft') } : null;
     if (id === POS_ID) {
       const slot = (k) => {
         const lv = firstLv(k); const key = posKey(k); const e = eff(key, lv);
@@ -232,7 +274,12 @@ export function initTrade({ chart, getSwingSeries }) {
       };
     }
     const o = orderById(id);
-    if (o) return { id, kind: 'order', side: o.side, committed: o, ...eff(id, o), dirty: dirty(id) };
+    if (o) {
+      return {
+        id, kind: 'order', side: o.side, committed: o, ...eff(id, o), dirty: dirty(id),
+        otype: otype(o), status: o.status || 'new', filled: o.filled || 0, check: checkOrder(id),
+      };
+    }
     return null;
   }
 
@@ -254,7 +301,9 @@ export function initTrade({ chart, getSwingSeries }) {
     }
     for (const o of POS.orders) {
       const e = eff(o.id, o); const p = e.price;
-      out.push({ id: o.id, price: p, label: money(p), sub: `${o.side === 'buy' ? 'Покупка' : 'Продажа'} ${e.lots} лот`, subColor: o.side === 'buy' ? POSC : NEGC });
+      // частично исполненная — «10/30 лот», в отправке — «Отправка…»
+      const sub = o.status === 'sending' ? STATUS_TEXT.sending : `${sideWord(o.side, otype(o))} ${o.filled ? `${o.filled}/${e.lots}` : e.lots} лот`;
+      out.push({ id: o.id, price: p, label: money(p), sub, subColor: o.side === 'buy' ? POSC : NEGC });
     }
     if (draft) {
       const p = draft.type === 'market' ? cur() : draft.price;
@@ -296,7 +345,9 @@ export function initTrade({ chart, getSwingSeries }) {
   }
   function setLots(id, n) {
     n = Math.max(1, Math.round(n || 0));
-    if (id === 'draft') { if (draft) draft.lots = n; } else setEdit(id, { lots: Math.min(levelById(id) ? POS.lots : 1e6, n) });
+    // у частично исполненной — не меньше исполненного + 1
+    const o = orderById(id);
+    if (id === 'draft') { if (draft) draft.lots = n; } else setEdit(id, { lots: Math.min(levelById(id) ? POS.lots : 1e6, Math.max(o?.filled ? o.filled + 1 : 1, n)) });
     chart.invalidate();
   }
   /** Парный уровень выделенного TP / SL: цена (null — снять) или лоты. */
@@ -336,7 +387,7 @@ export function initTrade({ chart, getSwingSeries }) {
       setEdit(big.id, { lots: bl - lots });
       split = big.id;
     }
-    const lv = { id: `L${++seq}`, kind, price: priceFromRoi(POS_ID, kind, 1 + same.length), lots, isNew: true, split };
+    const lv = { id: `L${++seq}`, kind, price: priceFromRoi(POS_ID, kind, 1 + same.length), lots, tif: 'gtc', isNew: true, split };
     POS.levels.push(lv);
     if (select) selId = lv.id;
     chart.invalidate();
@@ -371,6 +422,32 @@ export function initTrade({ chart, getSwingSeries }) {
     };
   }
   function setDraft(patch) { if (draft) { Object.assign(draft, patch); chart.invalidate(); } }
+  /** Срок, лимитная цена SL, защитный спред TP — черновые до подтверждения. */
+  function setOpt(id, patch) { if (id === 'draft') setDraft(patch); else { setEdit(id, patch); chart.invalidate(); } }
+
+  /* ── Отправка заявки и статусы ───────────────────────────────
+     Метода «изменить» в API нет: правка цены или лотов — снять и выставить
+     заново (CancelOrder + PlaceOrder). Пока биржа не ответила — «Отправка…»
+     (PENDING_NEW); затем активна (NEW), частично исполнена
+     (PARTIALLY_FILLED), у стоп-заявки — ожидает активации (WATCHING), или
+     отклонена биржей (REJECTED_BY_EXCHANGE) — цена вне коридора. */
+  const SEND_MS = 900;
+  function send(o) {
+    o.status = 'sending'; chart.invalidate();
+    setTimeout(() => {
+      const owner = ACCPOS.find((p) => p.orders.includes(o)); if (!owner) return;
+      if (Math.abs(o.price - cur()) / cur() > BAND) {
+        owner.orders.splice(owner.orders.indexOf(o), 1);
+        if (selId === o.id) selId = null;
+        edits.delete(o.id);
+        onEvent({ kind: 'reject', id: o.id, text: `Биржа отклонила заявку: ${fmtPrice(o.price, 2)} ₽ вне ценового коридора (±${BAND * 100}% от рынка)` });
+      } else {
+        o.status = o.filled ? 'partial' : o.type === 'stop' ? 'watching' : 'new';
+        onEvent({ kind: 'status', id: o.id });
+      }
+      chart.invalidate();
+    }, SEND_MS);
+  }
 
   function revert(id) {
     if (id === POS_ID) {
@@ -393,20 +470,19 @@ export function initTrade({ chart, getSwingSeries }) {
         if (obj?.isNew) {
           delete obj.isNew;
           if (e && 'price' in e && e.price == null) { POS.levels.splice(POS.levels.indexOf(obj), 1); return; }
-          if (e && 'price' in e) obj.price = e.price;
-          if (e && 'lots' in e) obj.lots = e.lots;
-          msgs.push(`${L} выставлен на ${fmtPrice(obj.price, 2)} ₽`);
+          if (e) for (const k of ['price', 'lots', 'lim', 'spread', 'tif']) if (k in e) obj[k] = e[k];
+          msgs.push(`${L} выставлен на ${fmtPrice(obj.price, 2)} ₽`);
           return;
         }
         if (!e) return;
         if (obj) {
           if ('price' in e && e.price == null) { POS.levels.splice(POS.levels.indexOf(obj), 1); msgs.push(`${L} снят${freeNote(kind)}`); return; }
           const moved = 'price' in e && e.price !== obj.price;
-          if ('price' in e) obj.price = e.price;
-          if ('lots' in e) obj.lots = e.lots;
-          msgs.push(moved ? `${L} перенесён на ${fmtPrice(obj.price, 2)} ₽` : `${L}: ${obj.lots} лот`);
+          const lotsCh = 'lots' in e && e.lots !== obj.lots;
+          for (const k of ['price', 'lots', 'lim', 'spread', 'tif']) if (k in e) obj[k] = e[k];
+          msgs.push(moved ? `${L} перенесён на ${fmtPrice(obj.price, 2)} ₽` : lotsCh ? `${L}: ${obj.lots} лот` : `${L} обновлён`);
         } else if (e.price != null) {
-          POS.levels.push({ id: `L${++seq}`, kind, price: e.price, lots: e.lots ?? lots });
+          POS.levels.push({ id: `L${++seq}`, kind, price: e.price, lots: e.lots ?? lots, tif: 'gtc' });
           msgs.push(`${L} выставлен на ${fmtPrice(e.price, 2)} ₽`);
         }
     };
@@ -427,12 +503,13 @@ export function initTrade({ chart, getSwingSeries }) {
       const o = orderById(id);
       const e = edits.get(id); edits.delete(id);
       if (o && e) {
-        if ('price' in e) o.price = e.price;
-        if ('lots' in e) o.lots = e.lots;
-        if ('tp' in e) o.tp = e.tp;
-        if ('sl' in e) o.sl = e.sl;
+        // цена, лоты, срок — заявку снимают и выставляют заново; TP / SL
+        // заявки — отдельные SL / TP-заявки, саму её не трогают
+        const resend = ['price', 'lots', 'tif'].some((k) => k in e && e[k] !== o[k]);
+        for (const k of ['price', 'lots', 'tp', 'sl', 'tif']) if (k in e) o[k] = e[k];
         const extra = [o.tp != null && `TP ${fmtPrice(o.tp, 2)}`, o.sl != null && `SL ${fmtPrice(o.sl, 2)}`].filter(Boolean).join(', ');
-        msgs.push(`Заявка: ${o.lots} лот по ${fmtPrice(o.price, 2)} ₽${extra ? ` · ${extra}` : ''}`);
+        if (resend) { o.type = typeAt(o.side, o.price); send(o); }
+        msgs.push(`${resend ? 'Заявка перевыставлена' : 'Заявка'}: ${o.lots} лот по ${fmtPrice(o.price, 2)} ₽${extra ? ` · ${extra}` : ''}`);
       }
     }
     chart.invalidate();
@@ -443,12 +520,18 @@ export function initTrade({ chart, getSwingSeries }) {
     if (!draft) return null;
     const d = draft; draft = null; selId = null;
     const what = d.side === 'buy' ? 'покупку' : 'продажу';
-    const at = d.type === 'limit' ? `по ${fmtPrice(d.price, 2)} ₽` : 'по рынку';
+    const type = d.type === 'limit' ? typeAt(d.side, d.price) : 'market';
+    const at = d.type === 'limit' ? `${type === 'stop' ? 'от' : 'по'} ${fmtPrice(d.price, 2)} ₽` : 'по рынку';
     const extra = [d.tp != null && `TP ${fmtPrice(d.tp, 2)}`, d.sl != null && `SL ${fmtPrice(d.sl, 2)}`].filter(Boolean).join(', ');
     let id = null;
-    if (d.type === 'limit') { id = `O${++seq}`; POS.orders.push({ id, side: d.side, price: d.price, lots: d.lots, tp: d.tp, sl: d.sl }); }
+    if (d.type === 'limit') {
+      id = `O${++seq}`;
+      const o = { id, side: d.side, price: d.price, lots: d.lots, tp: d.tp, sl: d.sl, type, tif: d.tif || 'day', filled: 0 };
+      POS.orders.push(o);
+      send(o);
+    }
     chart.invalidate();
-    return { id, text: `Заявка на ${what}: ${d.lots} лот ${at}${extra ? ` · ${extra}` : ''} · ${ACCS[accIdx].n}` };
+    return { id, text: `${type === 'stop' ? 'Стоп-заявка' : 'Заявка'} на ${what}: ${d.lots} лот ${at}${extra ? ` · ${extra}` : ''} · ${ACCS[accIdx].n}` };
   }
   /** Снять уровень, отменить ордер, убрать черновик. Возвращает { text, undo }. */
   function remove(id) {
@@ -470,7 +553,7 @@ export function initTrade({ chart, getSwingSeries }) {
   }
   function createDraft(side, price) {
     edits.clear();
-    draft = { side, type: 'limit', price: r2(price), origin: r2(price), lots: 10, tp: null, sl: null };
+    draft = { side, type: 'limit', price: r2(price), origin: r2(price), lots: 10, tp: null, sl: null, tif: 'day' };
     selId = 'draft';
     chart.invalidate();
   }
@@ -597,17 +680,24 @@ export function initTrade({ chart, getSwingSeries }) {
   // заявка: контур стороны, число ордеров у группы или лоты. Всегда
   // аутлайновый — при выделении, нажатии и перетаскивании не заливается
   // (меняется только сама линия)
-  function orderBadge(y, side, t) {
+  // стоп-заявка — контур пунктиром: сработает, когда цена дойдёт до линии
+  function orderBadge(y, side, t, stop = false) {
     const T = toneOf(null, side); const c = ctx();
     chart._font(500, 12, -0.12); const w = Math.max(14, chart._tnumWidth(t) + 8);
     const xe = badgePath(c, 4.5, y, w, 4);
-    c.fillStyle = BG; c.fill(); c.strokeStyle = T.line; c.lineWidth = 1; c.stroke();
+    c.fillStyle = BG; c.fill(); c.strokeStyle = T.line; c.lineWidth = 1;
+    if (stop) c.setLineDash([2, 2]);
+    c.stroke(); c.setLineDash([]);
     text(t, 4.5 + w / 2 + 1, y, 12, 500, T.txt);
     return xe;
   }
+  // лоты на бейдже заявки: частично исполненная — «10/30»
+  const orderText = (o, lots) => (o.filled ? `${o.filled}/${lots}` : String(lots));
+  // в отправке — бледнее, пока биржа не ответила
+  const SENDING = 0.45;
   // новая заявка — такой же аутлайновый бейдж с лотами
-  function draftBadge(y, side, lots) {
-    return orderBadge(y, side, String(lots || 0));
+  function draftBadge(y, side, lots, stop) {
+    return orderBadge(y, side, String(lots || 0), stop);
   }
 
   /** Проценты у шкалы нажатой линии — как .Line.Position.Results у алерта. */
@@ -732,9 +822,9 @@ export function initTrade({ chart, getSwingSeries }) {
     }
     for (const G of g.values()) {
       const one = G.ids[0];
-      const line = (price) => ({ id: one.id, y: chart.yOf(price), price, tone: toneOf(null, G.side), badge: (y) => orderBadge(y, G.side, String(G.n > 1 ? G.n : G.lots)), pct: () => fromLast(price) });
+      const line = (price) => ({ id: one.id, y: chart.yOf(price), price, tone: toneOf(null, G.side), badge: (y) => orderBadge(y, G.side, G.n > 1 ? String(G.n) : orderText(one, G.lots), otype(one) === 'stop'), pct: () => fromLast(price) });
       const moved = G.n === 1 && dirtyOne(one.id, one);
-      drawWithGhost(moved ? line(one.price) : null, line(G.price), 'default', dimOf(one.id));
+      drawWithGhost(moved ? line(one.price) : null, line(G.price), 'default', dimOf(one.id) * (one.status === 'sending' ? SENDING : 1));
     }
     // TP / SL заявок — тонкими линиями с лотами заявки; у выделенной — ярче
     for (const o of POS.orders) {
@@ -747,8 +837,8 @@ export function initTrade({ chart, getSwingSeries }) {
     }
     if (sel) {
       const e = eff(sel.id, sel);
-      const line = (price, lots) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, String(lots)), pct: () => fromLast(price) });
-      drawWithGhost(line(sel.price, sel.lots), line(e.price, e.lots), lineState(sel.id), 1);
+      const line = (price, lots, stop) => ({ id: sel.id, y: chart.yOf(price), price, tone: toneOf(null, sel.side), badge: (y) => orderBadge(y, sel.side, orderText(sel, lots), stop), pct: () => fromLast(price) });
+      drawWithGhost(line(sel.price, sel.lots, sel.type === 'stop'), line(e.price, e.lots, otype(sel) === 'stop'), lineState(sel.id), sel.status === 'sending' ? SENDING : 1);
     }
   }
   function drawDraft() {
@@ -756,7 +846,7 @@ export function initTrade({ chart, getSwingSeries }) {
     const on = selId === 'draft';
     if (draft.type === 'limit') {
       const p = draft.price;
-      const mk = (q) => ({ id: 'draft', y: chart.yOf(q), price: q, tone: toneOf(null, draft.side), badge: (y) => draftBadge(y, draft.side, draft.lots), pct: () => fromLast(q) });
+      const mk = (q) => ({ id: 'draft', y: chart.yOf(q), price: q, tone: toneOf(null, draft.side), badge: (y) => draftBadge(y, draft.side, draft.lots, typeAt(draft.side, q) === 'stop'), pct: () => fromLast(q) });
       // v.4 «перетаскивание»: на месте, где заявку поставили, — призрак,
       // между ценами — полоса стороны
       drawWithGhost(on && draft.origin != null ? mk(draft.origin) : null, mk(p), lineState('draft'), on ? 1 : ALERT_OTHERS);
@@ -869,10 +959,11 @@ export function initTrade({ chart, getSwingSeries }) {
     get hasDraft() { return !!draft; },
     get dragging() { return !!drag; },
     set onChange(fn) { onChange = fn; },
+    set onEvent(fn) { onEvent = fn; },
     setAccount(i) { if (i !== accIdx) usePos(i); },
     accountName: (i = accIdx) => ACCS[i].n,
     list, get, dirty, objectAt, select, leave,
-    setPrice, setLots, setPair, setDraft, setDraftLevel, setOrderLevel, setPosLevel, addLevel, toggleLevel, clearAll, revert, commit, place, remove, createDraft,
+    setPrice, setLots, setPair, setDraft, setOpt, checkOrder, setDraftLevel, setOrderLevel, setPosLevel, addLevel, toggleLevel, clearAll, revert, commit, place, remove, createDraft,
     lotsUsed, lotsOk, posDirtyKinds, freeLots,
     // вид активной линии выделенного (tp / sl / main) — цвет кнопки
     get activeKind() { return groupLines().find((l) => l.lid === activeLine)?.kind ?? null; },

@@ -27,7 +27,7 @@ import { ICONS } from './icons.js';
 import { tick } from './haptics.js';
 import { fmtPrice } from './series.js';
 import { ctxMenu, menuList, openCtxMenu, closeCtxMenu } from './menu.js';
-import { ACCS, KIND_LABEL, LOT, POS_ID, r2 } from './trade.js';
+import { ACCS, KIND_LABEL, LOT, POS_ID, r2, TIF, TIF_TEXT, STATUS_TEXT } from './trade.js';
 
 const h = (tag, cls, html = '') => {
   const el = document.createElement(tag);
@@ -54,6 +54,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   const lotsCell = (label, value, max, onChange, note = null) => new SliderInput({
     label, min: 1, max, smax: Math.min(max, 100), step: 1, value, cell: true, fine: false, note, onScrub, onEdit, onChange,
   });
+  // у заявки — штуки: в API количество в штуках (лот GAZP — 10 шт.)
+  const ofPcs = (v) => `(${v * LOT} шт.)`;
   // у TP / SL позиции — доля от позиции в скобках: «70 (64%)»
   const ofPos = (v) => `(${Math.round((v / trade.position.lots) * 100)}%)`;
   const roiCell = (label, value, max, onChange) => new SliderInput({
@@ -216,6 +218,52 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     };
   }
   function msg() { return h('p', 'trademsg'); }
+  /** Срок заявки — сегменты «День / До отмены / До дд.мм»
+   *  (time_in_force / valid_before). */
+  function tifBlock(onPick) {
+    const s = seg(TIF(), (v) => { onPick(v); onModel(); });
+    const b = h('div', 'tradeblock tradetif');
+    b.append(h('p', 'tradecap', 'Срок действия'), s.el);
+    return { el: b, set: (v) => s.set(v || 'gtc') };
+  }
+  /** Исполнение SL / TP после срабатывания (PlaceSLTPOrder): у SL —
+   *  лимитная заявка по своей цене (limit_price), у TP — защитный спред
+   *  (tp_guard_spread, %). Выключено — рыночная. */
+  function execBlock(kind, get, set) {
+    const label = kind === 'sl' ? 'Лимитная заявка' : 'Защитный спред';
+    const sw = switchCell(label, (on) => {
+      const o = get();
+      set(kind === 'sl' ? { lim: on ? r2(o.price * (o.dir > 0 ? 0.997 : 1.003)) : null } : { spread: on ? 0.1 : null });
+      onModel();
+    });
+    const val = kind === 'sl'
+      ? priceCell('Цена исполнения', lastPrice(), (v) => { set({ lim: r2(v) }); onModel(); })
+      : new SliderInput({ label: 'Спред', min: 0.01, max: 5, smax: 1, step: 0.01, value: 0.1, cell: true, unit: '%', onScrub, onEdit, onChange: (v) => { set({ spread: v }); onModel(); } });
+    const r = row(val.el);
+    const l = h('div', 'advlist2'); l.append(sw.el, r);
+    const m = msg();
+    const b = h('div', 'tradeblock'); b.append(l, m);
+    return {
+      el: b,
+      sync(v) {
+        const on = v != null; sw.sw.checked = on; r.hidden = !on;
+        if (on) put(val, v);
+        m.innerHTML = kind === 'sl'
+          ? (on ? 'После срабатывания — лимитная заявка: исполнится по этой цене или лучше, но может не исполниться при резком движении.' : 'После срабатывания — рыночная заявка.')
+          : (on ? 'После срабатывания — лимитная заявка с отступом от цены: защищает от проскальзывания.' : 'После срабатывания — рыночная заявка.');
+      },
+    };
+  }
+  /** Тип и сумма заявки — текст под ценой и лотами; ошибки проверки — красным. */
+  function orderText(o) {
+    const what = o.side === 'buy' ? 'покупку' : 'продажу';
+    const pcs = `${o.lots} лот (${o.lots * LOT} шт.)`;
+    const sum = money(o.price * o.lots * LOT);
+    const t = o.otype === 'stop'
+      ? `Стоп-заявка на ${what}: когда цена ${o.side === 'buy' ? 'поднимется' : 'опустится'} до ${money(o.price)}, будет выставлена рыночная заявка на ${pcs}. Сумма ≈ ${sum}`
+      : `Лимитная заявка на ${what}: ${pcs} по ${money(o.price)}. Сумма ${sum}`;
+    return `${t}. Действует ${TIF_TEXT[o.tif || 'gtc']}.${o.check ? `<br><span class="neg">${o.check}</span>` : ''}`;
+  }
   /** Значение поля — только если его сейчас не тянут и не вводят. */
   function put(s, v) {
     if (!s || v == null || s.drag || s.el.classList.contains('is-editing')) return;
@@ -253,11 +301,14 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   }
 
   /* ── Подписи ─────────────────────────────────────────────── */
-  function outcome(id, kind, price, lots, base) {
+  function outcome(id, kind, price, lots, base, opt = null) {
     if (price == null) return '';
     if (!trade.validLevel(id, kind, price)) return `<span class="neg">${trade.sideHint(id, kind)}</span>`;
     const pnl = trade.pnlAt(id, price, lots); const s = pnl >= 0 ? '+' : '−';
-    return `Когда рыночная цена достигнет ${money(price)}, будет выставлена Рыночная заявка на ${lots} лот${base ? ` ${base}` : ''}. `
+    const exec = kind === 'sl' && opt?.lim != null ? `лимитная заявка на ${lots} лот по ${money(opt.lim)}`
+      : kind === 'tp' && opt?.spread != null ? `лимитная заявка на ${lots} лот с защитным спредом ${pct(opt.spread)}`
+        : `рыночная заявка на ${lots} лот`;
+    return `Когда рыночная цена достигнет ${money(price)}, будет выставлена ${exec}${base ? ` ${base}` : ''}. `
       + `${pnl >= 0 ? 'Ожидаемая прибыль' : 'Ожидаемый убыток'} <span class="${pnl >= 0 ? 'pos' : 'neg'}">${s}${money(Math.abs(pnl))}</span>`;
   }
   function posLine() {
@@ -294,17 +345,21 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     f.pMsg = msg();
     const pair = h('div', 'tradeblock'); pair.append(pairList, f.pMsg);
 
+    f.exec = execBlock(o.kind, () => ({ price: trade.get(id)?.price ?? o.price, dir: trade.baseOf(POS_ID).dir }), (p) => trade.setOpt(id, p));
+    f.tif = tifBlock((v) => trade.setOpt(id, { tif: v }));
     f.pos = infoCell('Позиция');
     const info = h('div', 'advlist2'); info.append(f.pos.el);
     f.accs = accountFixed();
-    root.append(main, pair, info, f.accs.el);
+    root.append(main, f.exec.el, f.tif.el, pair, info, f.accs.el);
     return { root, f };
   }
   function syncLevel(o) {
     const { f } = cur; const id = o.id; const pk = o.pair.kind;
     put(f.price, o.price); put(f.lots, o.lots);
     put(f.roi, Math.max(0, trade.roiOf(id, o.kind, o.price) ?? 0));
-    f.msg.innerHTML = (o.price == null ? `${KIND_LABEL[o.kind]} будет снят, ордер отменится.` : outcome(id, o.kind, o.price, o.lots))
+    f.exec.sync(o.kind === 'sl' ? o.lim : o.spread);
+    f.tif.set(o.tif);
+    f.msg.innerHTML = (o.price == null ? `${KIND_LABEL[o.kind]} будет снят, ордер отменится.` : outcome(id, o.kind, o.price, o.lots, '', o))
       + (lotsHint(o.kind) ? `<br>${lotsHint(o.kind)}` : '');
     const on = o.pair.price != null;
     f.pairSw.sw.checked = on;
@@ -321,19 +376,27 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   function buildOrder(o) {
     const root = h('div', 'advform tradeform');
     const f = {};
+    // статус заявки (OrderStatus): активна, частично исполнена, ждёт активации
+    f.status = infoCell('Статус');
+    const st = h('div', 'advlist2'); st.append(f.status.el);
     f.price = priceCell('Цена', o.price, (v) => { trade.setPrice(o.id, v); onModel(); });
-    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots(o.id, v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots(o.id, v); onModel(); }, ofPcs);
     f.msg = msg();
     const block = h('div', 'tradeblock'); block.append(list(f.price, f.lots), f.msg);
+    f.tif = tifBlock((v) => trade.setOpt(o.id, { tif: v }));
     f.lv = levelSwitches(o.id, (k) => trade.get(o.id)?.[k] ?? null, (k, v) => trade.setOrderLevel(o.id, k, v));
     f.accs = accountFixed();
-    root.append(block, ...f.lv.blocks, f.accs.el);
+    root.append(st, block, f.tif.el, ...f.lv.blocks, f.accs.el);
     return { root, f };
   }
   function syncOrder(o) {
     const { f } = cur;
     put(f.price, o.price); put(f.lots, o.lots);
-    f.msg.innerHTML = `Лимитная заявка на ${o.side === 'buy' ? 'покупку' : 'продажу'}: ${o.lots} лот по ${money(o.price)}. Сумма ${money(o.price * o.lots * LOT)}`;
+    f.status.value.textContent = o.filled ? `${STATUS_TEXT.partial} · ${o.filled} из ${o.committed.lots} лот` : STATUS_TEXT[o.status] || STATUS_TEXT.new;
+    f.tif.set(o.tif);
+    // правка цены, лотов или срока — заявку снимут и выставят заново
+    const resend = o.dirty && (o.price !== o.committed.price || o.lots !== o.committed.lots || o.tif !== o.committed.tif);
+    f.msg.innerHTML = orderText(o) + (resend ? '<br>Изменить выставленную заявку нельзя: при подтверждении она будет снята и выставлена заново.' : '');
     f.lv.sync(o, 'после исполнения заявки');
     requestAnimationFrame(() => f.accs.set(trade.account));
   }
@@ -344,13 +407,14 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const f = {};
     f.side = sideTabs((v) => { trade.setDraft({ side: v, tp: null, sl: null }); onModel(); });
     f.price = priceCell('Цена', o.price, (v) => { trade.setPrice('draft', v); onModel(); });
-    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots('draft', v); onModel(); });
+    f.lots = lotsCell('Количество', o.lots, 10000, (v) => { trade.setLots('draft', v); onModel(); }, ofPcs);
     f.msg = msg();
     const block = h('div', 'tradeblock'); block.append(list(f.price, f.lots), f.msg);
+    f.tif = tifBlock((v) => trade.setDraft({ tif: v }));
 
     f.lv = levelSwitches('draft', (k) => trade.get('draft')?.[k] ?? null, (k, v) => trade.setDraftLevel(k, v));
     f.accs = accountCards();
-    root.append(f.side.el, block, ...f.lv.blocks, f.accs.el);
+    root.append(f.side.el, block, f.tif.el, ...f.lv.blocks, f.accs.el);
     return { root, f };
   }
   function syncDraft(o) {
@@ -358,7 +422,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     f.side.set(o.side);
     put(f.price, o.price);
     put(f.lots, o.lots);
-    f.msg.innerHTML = `Лимитная заявка на ${o.side === 'buy' ? 'покупку' : 'продажу'}: ${o.lots} лот по ${money(o.price)}. Сумма ${money(o.price * o.lots * LOT)}`;
+    f.msg.innerHTML = orderText(o);
+    f.tif.set(o.tif);
     f.lv.sync(o, 'после исполнения заявки');
     requestAnimationFrame(() => f.accs.set(trade.account));
   }
