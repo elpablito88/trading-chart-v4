@@ -381,12 +381,12 @@ export const M = {
   padFine: 56,
   // fullscreen (Figma Chart.FullScreen.Mobile, 6128:242612): сверху шапка с
   // тикером, котировкой и легендой — отступы в авто-режиме 96 и 48
-  padFullTop: 96,
+  padFullTop: 110,
   padFullBottom: 48,
   // шапка fullscreen — строка тикера и счёта (Chart head → Ticker 32): под
   // ней сплошной фон, от её низа Fade 64 bg/base/tertiary → прозрачный;
   // котировка и OHLC лежат уже поверх фейда
-  fullHeadH: 32,
+  fullHeadH: 46,   // точки страниц 14 + тикер 32 (FullScreen v2, 6280:99477)
   headFadeH: 64,
   // горизонтальный режим (Figma FullScreen.Landscape, 6133:403910): шапка
   // без заливки, Fade 64 от самого верха экрана, отступы 64 и 30; слева —
@@ -763,7 +763,7 @@ export class Chart {
   get yTop() {
     if (this.fine) return M.padFine;
     if (this.land) return M.padLandTop;
-    return Math.max(this.full ? M.padFullTop : M.padTop, (this.legendBottom || 0) + 14);
+    return Math.max(this.full ? M.padFullTop - (this.land ? 14 : 0) : M.padTop, (this.legendBottom || 0) + 14);
   }
   get yBottom() { return this.priceH - (this.fine ? M.padFine : this.land ? M.padLandBottom : this.full ? M.padFullBottom : M.padBottom); }
   /** Левый край интерактивных элементов: в горизонтальном режиме — за safe zone. */

@@ -39,7 +39,7 @@ import { SliderInput } from './slider-input.js';
 import { lineStyles, fillStyles, defaultFillStyle, defaultLineStyle, isLevelLine, spreadForIndicator, applyLineColors } from './chart.js';
 import { SETTINGS } from './indicators.js';
 import { colorIcon, styleIcon } from './icons.js';
-import { isMenuScrubbing } from './menu.js';
+import { isMenuScrubbing, ctxMenu, menuList, openCtxMenu, closeCtxMenu } from './menu.js';
 import { tick } from './haptics.js';
 import { initFsBar } from './fs-bar.js';
 import { initAccounts } from './accounts.js';
@@ -2175,12 +2175,13 @@ document.addEventListener('keydown', (e) => {
 });
 // Легенда — под Chart head: Ticker 32 + Price 28 (Body 14, py 4); в
 // перекрестии Ticker 32 + OHLC 48 (py 4)
-const FS_LEGEND_TOP = 60;
-const FS_LEGEND_TOP_TRACKING = 80;
+const FS_LEGEND_TOP = 74;   // + ряд точек страниц 14
+const FS_LEGEND_TOP_TRACKING = 94;
 
 /** Где начинается легенда на канве (src/chart.js, drawIndicatorLegend). */
 function syncLegendTop() {
-  chart.legendTop = !fullscreen ? 0 : fsHeadEl.classList.contains('is-tracking') ? FS_LEGEND_TOP_TRACKING : FS_LEGEND_TOP;
+  // в горизонтальном ряда точек страниц нет — шапка на 14 выше
+  chart.legendTop = !fullscreen ? 0 : (fsHeadEl.classList.contains('is-tracking') ? FS_LEGEND_TOP_TRACKING : FS_LEGEND_TOP) - (landscape ? 14 : 0);
   chart.invalidate();
 }
 
@@ -2191,6 +2192,7 @@ function setFullscreen(on) {
   chart.full = on;
   syncOhlcBar();
   syncLegendTop();
+  if (on) fsEnter(); else fsLeave();
   // размер графика меняется — ResizeObserver ниже пересчитает канву и
   // перекрестие; до него кадр с прежним размером не рисуем
   chart.resize();
@@ -2245,6 +2247,8 @@ function applyLandscape() {
     screenEl.classList.toggle('is-landscape', on);
     chart.land = on;
     advSheet.landscape = on;
+    syncLegendTop();
+    if (on) setFsPage(1, { instant: true });
     fsBar.setLandscape(on);
     indUI.placeFoot();
     if (!on && !fullBeforeLand) setFullscreen(false);
@@ -3104,6 +3108,215 @@ typeListEl.addEventListener('click', (e) => {
   }
   setTimeout(() => closeSheet(typeSheetEl), SHEET_HOLD);
 });
+
+/* ── FullScreen v2 (Figma 6280:99477): страницы, меню, тулбар ──────────
+   Три страницы: 0 — инструменты (Left menu), 1 — график, 2 — типы графика
+   (Right menu). Переход — тап по точке или ручке у края, свайп от ручки;
+   назад — тап по погасшему графику или Escape. Горизонтальный режим —
+   всегда страница графика и прежний тулбар .fsbar. */
+const FS_SYMBOLS = [
+  ['VTBR-3.24', 'VTBR', '#0a2973', 'ВТБ'],
+  ['OZON-адр', 'OZON', '#005bff', 'OZ'],
+  ['GOLD-12.25', 'GDZ5', '#e8b923', 'Au'],
+  ['ГАЗПРОМ ао', 'GAZP', null, ''],
+  ['Индекс МосБиржи', 'IMOEX', '#e3262b', 'MX'],
+  ['Роснефть', 'ROSN', '#f5c400', 'RN'],
+  ['Eagle Capital Select Equity Fund', 'EAGL', '#c7a3f0', 'E'],
+  ['CNY-9.25 CALL 2 950,00', '18.09.2025', '#b22234', '¥'],
+  ['Сбербанк', 'SBER', '#21a038', 'СБ'],
+  ['Лукойл', 'LKOH', '#d7262c', 'ЛК'],
+  ['Яндекс', 'YDEX', '#fc3f1d', 'Я'],
+];
+const FS_PORTFOLIO = new Set(['GAZP', 'SBER', 'OZON']);
+const fsSymEl = $('#fsSymbols');
+const fsSearchEl = $('#fsSearch');
+let fsChip = 'fav';
+function renderFsSymbols() {
+  const q = fsSearchEl.value.trim().toLowerCase();
+  const list = FS_SYMBOLS.filter(([name, t]) => (fsChip !== 'port' || FS_PORTFOLIO.has(t))
+    && (!q || name.toLowerCase().includes(q) || t.toLowerCase().includes(q)));
+  fsSymEl.innerHTML = list.map(([name, t, bg, abbr]) => `
+    <button class="fssym" type="button" role="option" data-sym="${t}" aria-selected="${t === 'GAZP'}">
+      <span class="fssym__logo"${bg ? ` style="background:${bg}"` : ''}>${bg ? abbr : ICONS['symbol-16']}</span>
+      <span class="fssym__txt"><span class="fssym__name">${name}</span><span class="fssym__tick">${t}</span></span>
+    </button>`).join('') || '<div class="fswheel__empty">Ничего не нашлось</div>';
+}
+// выбранный — по центру колеса
+function centerFsSymbol(instant) {
+  const b = fsSymEl.querySelector('[aria-selected="true"]');
+  if (!b) { fsSymEl.scrollTop = 0; return; }
+  fsSymEl.scrollTo({ top: b.offsetTop - fsSymEl.clientHeight / 2 + b.offsetHeight / 2, behavior: instant ? 'instant' : 'smooth' });
+}
+renderFsSymbols();
+fsSearchEl.addEventListener('input', () => { renderFsSymbols(); fsSymEl.scrollTop = 0; });
+fsSymEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.fssym');
+  if (!b) return;
+  tick();
+  if (b.dataset.sym === 'GAZP') setTimeout(() => setFsPage(1), SHEET_HOLD);
+  else toast(`${b.querySelector('.fssym__name').textContent} — в прототипе только GAZP`);
+});
+for (const c of document.querySelectorAll('.fstb__chip')) {
+  c.addEventListener('click', () => {
+    if (fsChip === c.dataset.chip) return;
+    tick();
+    fsChip = c.dataset.chip;
+    for (const x of document.querySelectorAll('.fstb__chip')) x.classList.toggle('is-active', x === c);
+    renderFsSymbols();
+    centerFsSymbol(true);
+  });
+}
+
+const fsTypesEl = $('#fsTypes');
+fsTypesEl.innerHTML = CHART_TYPES.map(([id, label, icon, on]) => `
+  <button class="fstype" type="button" role="option" data-type="${id}"${on ? '' : ' aria-disabled="true"'}>
+    <span>${label}</span>${ICONS[icon] || ''}
+  </button>`).join('');
+const renderFsTypes = () => {
+  for (const c of fsTypesEl.children) c.setAttribute('aria-selected', String(c.dataset.type === chart.type));
+};
+fsTypesEl.addEventListener('click', (e) => {
+  const c = e.target.closest('.fstype');
+  if (!c) return;
+  tick();
+  if (c.getAttribute('aria-disabled') === 'true') { toast(`${c.textContent.trim()} — скоро`); return; }
+  if (c.dataset.type !== chart.type) {
+    chart.type = c.dataset.type;
+    chart.invalidate();
+    renderType();
+    renderFsTypes();
+  }
+  setTimeout(() => setFsPage(1), SHEET_HOLD);
+});
+
+/** Страница fullscreen: 0 — инструменты, 1 — график, 2 — типы. */
+function setFsPage(p, { instant = false } = {}) {
+  const cur = Number(screenEl.dataset.fsPage || 1);
+  if (p === cur) return;
+  screenEl.dataset.fsPage = String(p);
+  if (p !== 1) { closeFsMenu(); toDefault(); }
+  if (instant) screenEl.classList.add('is-fs-instant');
+  screenEl.classList.toggle('is-fs-p0', p === 0);
+  screenEl.classList.toggle('is-fs-p2', p === 2);
+  for (const d of $('#fsDots').children) d.setAttribute('aria-selected', String(Number(d.dataset.fsPage) === p));
+  $('#fsLeft').setAttribute('aria-hidden', String(p !== 0));
+  $('#fsRight').setAttribute('aria-hidden', String(p !== 2));
+  if (p === 0) { renderFsSymbols(); requestAnimationFrame(() => centerFsSymbol(true)); }
+  if (p === 2) renderFsTypes();
+  if (p !== 0) fsSearchEl.blur();
+  if (instant) requestAnimationFrame(() => screenEl.classList.remove('is-fs-instant'));
+}
+for (const d of $('#fsDots').children) d.setAttribute('aria-selected', String(d.dataset.fsPage === '1'));
+for (const b of document.querySelectorAll('[data-fs-page]')) {
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.addEventListener('click', () => { tick(); setFsPage(Number(b.dataset.fsPage)); });
+}
+// свайп от ручки внутрь экрана — тоже открывает страницу
+for (const h of document.querySelectorAll('.fshandle')) {
+  h.addEventListener('pointerdown', (e) => {
+    const x0 = e.clientX;
+    const move = (ev) => {
+      const dx = ev.clientX - x0;
+      if (h.classList.contains('is-left') ? dx > 24 : dx < -24) { stop(); tick(); setFsPage(Number(h.dataset.fsPage)); }
+    };
+    const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', stop);
+  });
+}
+// на боковой странице график не трогается: касание мимо страницы — назад
+chartEl.addEventListener('pointerdown', (e) => {
+  if (!fullscreen || (screenEl.dataset.fsPage || '1') === '1') return;
+  e.stopPropagation();
+  if (e.target.closest('.fspage, .fsdots, .fshandle')) return;
+  e.preventDefault();
+  tick();
+  setFsPage(1);
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !fullscreen || (screenEl.dataset.fsPage || '1') === '1') return;
+  e.preventDefault();
+  setFsPage(1);
+}, true);
+
+// ряд периодов тулбара — тот же период, что под графиком
+$('#fsRange').addEventListener('click', (ev) => {
+  const b = ev.target.closest('.range-btn');
+  if (b && b.dataset.range !== state.range) { tick(); applyRange(b.dataset.range); }
+});
+function revealFsRange() {
+  const track = $('#fsRange');
+  const b = track.querySelector('.range-btn.is-active');
+  if (b) track.scrollLeft = b.offsetLeft - track.offsetLeft + b.offsetWidth / 2 - track.clientWidth / 2;
+}
+
+/* Главное меню (Main menu, 6293:146893) — из ⌃⌄ в пилюле тулбара */
+const fsMenuBtn = $('#fsMenuBtn');
+const fsMenuEl = ctxMenu('fsmenu');
+menuList(fsMenuEl).innerHTML = `
+  <button type="button" role="menuitem" data-m="compare">${ICONS['plus-circle']}<span>Сравнение</span></button>
+  <button type="button" role="menuitem" data-m="spreads">${ICONS['math-plusminus']}<span>Спреды</span></button>
+  <button type="button" role="menuitem" data-m="draw">${ICONS['drawing-add']}<span>Инструменты</span></button>
+  <button type="button" role="menuitem" data-m="ind">${ICONS.function}<span>Индикаторы</span></button>
+  <div class="ctxmenu__sep" role="separator"></div>
+  <button type="button" role="menuitem" class="is-pos" data-m="buy">${ICONS['arrow-up']}<span>Купить</span></button>
+  <button type="button" role="menuitem" class="is-danger" data-m="sell">${ICONS['arrow-down']}<span>Продать</span></button>
+  <div class="ctxmenu__sep" role="separator"></div>
+  <button type="button" role="menuitem" data-m="settings">${ICONS.gear}<span>Настройки графика</span></button>`;
+screenEl.append(fsMenuEl);
+let fsMenuOpen = false;
+function fsMenuOutside(e) {
+  if (fsMenuEl.contains(e.target)) return;
+  e.stopPropagation();
+  if (e.target.closest('#fsMenuBtn')) e.preventDefault();
+  closeFsMenu();
+}
+function openFsMenu() {
+  fsMenuOpen = true;
+  openCtxMenu(fsMenuEl, { button: fsMenuBtn, buttonBg: 'var(--bg-base-default)', direction: 'top', anchor: 'start' });
+  document.addEventListener('pointerdown', fsMenuOutside, true);
+}
+function closeFsMenu() {
+  if (!fsMenuOpen) return;
+  fsMenuOpen = false;
+  document.removeEventListener('pointerdown', fsMenuOutside, true);
+  closeCtxMenu(fsMenuEl);
+}
+fsMenuBtn.addEventListener('click', () => {
+  if (fsMenuOpen) { closeFsMenu(); return; }
+  tick();
+  openFsMenu();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsMenuOpen) { e.preventDefault(); closeFsMenu(); } }, true);
+fsMenuEl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-m]');
+  if (!b) return;
+  tick();
+  closeFsMenu();
+  const m = b.dataset.m;
+  const label = b.textContent.trim();
+  if (m === 'ind') document.querySelector('.fstb [data-ind-btn]').click();
+  else if (m === 'settings') chartSettings.open();
+  else if (m === 'buy' || m === 'sell') toast(`${label} — рыночная заявка`);
+  else toast(label);
+});
+
+/* Loading (6285:142889): короткая загрузка при входе в fullscreen */
+let fsLoadTimer = 0;
+function fsEnter() {
+  setFsPage(1, { instant: true });
+  if (landscape) return;
+  screenEl.classList.add('is-fs-loading');
+  clearTimeout(fsLoadTimer);
+  fsLoadTimer = setTimeout(() => screenEl.classList.remove('is-fs-loading'), 450);
+  requestAnimationFrame(revealFsRange);
+}
+function fsLeave() {
+  closeFsMenu();
+  setFsPage(1, { instant: true });
+  clearTimeout(fsLoadTimer);
+  screenEl.classList.remove('is-fs-loading');
+}
 
 // Кнопки «Купить» / «Продать» под графиком — покупка и продажа по рынку:
 // это другой флоу, в прототипе его нет. С новой заявкой с графика

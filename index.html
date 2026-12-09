@@ -214,10 +214,9 @@
          счетов (src/accounts.js). -->
     <div class="fshead" id="fsHead">
       <div class="fshead__ticker">
-        <button class="fsbadge" type="button" aria-label="Инструмент" data-stub>
+        <button class="fsbadge" type="button" aria-label="Инструмент" data-fs-page="0">
           <span class="fsbadge__icon" data-icon="symbol-16"></span>
           <span class="fsbadge__text">GAZP</span>
-          <span class="fsbadge__arrow" data-icon="chevron-up-down-16"></span>
         </button>
         <button class="fsbadge is-account" type="button" aria-label="Счёт" data-account-btn>
           <span class="fsbadge__icon" data-icon="wallet"></span>
@@ -257,6 +256,31 @@
     <!-- Dismiss Button (6128:243138): 40, в 16 от правого края у верха графика -->
     <button class="sheet__close fsclose" type="button" id="fsClose" aria-label="Выйти из полноэкранного режима" data-icon="dismiss"></button>
 
+    <!-- FullScreen v2 (Figma 6280:99477): три страницы — инструменты (Left
+         menu 6291:144608), график, типы графика (Right menu 6293:145599).
+         Точки сверху, ручки 5 × 40 у краёв на середине высоты; на боковой
+         странице график уезжает в сторону и гаснет, тап по нему — назад
+         (src/app.js, setFsPage). Loading (6285:142889) — три точки по центру. -->
+    <div class="fsdim" id="fsDim" aria-hidden="true"></div>
+    <div class="fsdots" id="fsDots" role="tablist" aria-label="Страницы">
+      <button type="button" role="tab" data-fs-page="0" aria-label="Инструменты"></button>
+      <button type="button" role="tab" data-fs-page="1" aria-label="График"></button>
+      <button type="button" role="tab" data-fs-page="2" aria-label="Тип графика"></button>
+    </div>
+    <button class="fshandle is-left" type="button" data-fs-page="0" aria-label="Инструменты"><i></i></button>
+    <button class="fshandle is-right" type="button" data-fs-page="2" aria-label="Тип графика"><i></i></button>
+    <div class="fspage is-left" id="fsLeft" aria-hidden="true">
+      <label class="fssearch">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75" stroke="currentColor" stroke-width="1.5"/><path d="m13.1 13.1 4.15 4.15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <input type="search" id="fsSearch" placeholder="Поиск инструмента" autocomplete="off" enterkeyhint="search">
+      </label>
+      <div class="fswheel" id="fsSymbols" role="listbox" aria-label="Инструменты"></div>
+    </div>
+    <div class="fspage is-right" id="fsRight" aria-hidden="true">
+      <div class="fstypes" id="fsTypes" role="listbox" aria-label="Тип графика"></div>
+    </div>
+    <div class="fsload" id="fsLoad" aria-hidden="true"><i></i><i></i><i></i></div>
+
     <div class="bubble" id="bubble" aria-hidden="true">
       <!-- Chart.Bubble.Mobile (Figma 608:82394): ↑ ↓ | алерт, рисование;
            стекло, хвостик к перекрестию -->
@@ -294,6 +318,38 @@
       <button class="trade-btn is-sell" type="button">Продать</button>
     </div>
     <span class="tradepanel__slider" data-icon="slider-indicator"></span>
+  </div>
+
+  <!-- ─────────── Fullscreen: Toolbar v2 (Figma FullScreen.Main, 6285:143166) ───────────
+       Портрет. Ряд периодов 34 (кнопки 48, фейды 80 по краям) и Action bar:
+       слева пилюля — сравнение, рисование, индикаторы и ⌃⌄ — главное меню;
+       справа — таймфрейм. На странице инструментов вместо них — чипсы.
+       Горизонтальный режим — по-прежнему .fsbar ниже. -->
+  <div class="fstb" id="fsTb">
+    <div class="fstb__range"><div class="fstb__track" id="fsRange">
+      <button class="range-btn" type="button" data-range="1D">1D</button>
+      <button class="range-btn" type="button" data-range="5D">5D</button>
+      <button class="range-btn" type="button" data-range="1M">1M</button>
+      <button class="range-btn" type="button" data-range="3M">3M</button>
+      <button class="range-btn" type="button" data-range="6M">6M</button>
+      <button class="range-btn" type="button" data-range="YTD">YTD</button>
+      <button class="range-btn" type="button" data-range="1Y">1Y</button>
+      <button class="range-btn" type="button" data-range="5Y">5Y</button>
+      <button class="range-btn" type="button" data-range="ALL">ALL</button>
+    </div></div>
+    <div class="fstb__bar">
+      <div class="fstb__pill">
+        <button class="fstb__btn" type="button" aria-label="Сравнение" data-icon="plus-circle" data-stub></button>
+        <button class="fstb__btn" type="button" aria-label="Инструменты рисования" data-icon="drawing-add" data-stub></button>
+        <button class="fstb__btn" type="button" aria-label="Индикаторы" data-icon="function" data-ind-btn></button>
+        <button class="fstb__btn" type="button" aria-label="Меню" aria-haspopup="menu" data-icon="chevron-up-down" id="fsMenuBtn"></button>
+      </div>
+      <div class="fstb__pill"><button class="fstb__tf" type="button" data-tf-btn>H1</button></div>
+    </div>
+    <div class="fstb__chips">
+      <button class="fstb__chip is-active" type="button" data-chip="fav">Избранное</button>
+      <button class="fstb__chip" type="button" data-chip="port">В портфеле</button>
+    </div>
   </div>
 
   <!-- ─────────── Fullscreen: Toolbar (Figma «Fullscreen toolbar», 6135:652701) ───────────
