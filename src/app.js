@@ -627,7 +627,7 @@ function toggleSignals() {
 
 function syncToolbar({ animate = true } = {}) {
   toolbarEl.dataset.mode = modeKind();
-  if (state.mode !== MODE.TRADE) toolbarEl.classList.remove('is-pos');
+  if (state.mode !== MODE.TRADE) toolbarEl.classList.remove('is-pos', 'is-lv');
   if (state.mode === MODE.TRADE) {
     const o = trade.get();
     if (!o) return;
@@ -1819,6 +1819,8 @@ function syncTradeBar(o) {
   const pos = o.kind === 'position';
   const brand = () => pos && !posTone;   // у позиции без вида — жёлтая
   toolbarEl.classList.toggle('is-pos', pos);
+  // у позиции корзина — только когда активна линия её TP / SL: снимает её
+  toolbarEl.classList.toggle('is-lv', pos && !!trade.activeLevel);
   const ready = tradeReady(o);
   const buy = o.side === 'buy';
   for (const b of toolbarEl.querySelectorAll('[data-act="revert"]')) {
@@ -1905,6 +1907,12 @@ function deleteTrade() {
   const id = trade.selected;
   const at = items.findIndex((x) => x.id === id);
   const r = trade.remove(id);
+  // TP / SL позиции снят — позиция остаётся выделенной
+  if (r.keep) {
+    syncToolbar({ animate: false });
+    if (r.text) indUI.snackbar(r.text, { label: 'Вернуть', run: () => { tick(); const back = r.undo(); if (back) selectTrade(back); } });
+    return;
+  }
   const next = items[at + 1] ?? items[at - 1];
   if (!next) deselect();
   else {

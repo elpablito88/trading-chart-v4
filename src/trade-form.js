@@ -6,13 +6,12 @@
  * со свичем и меню (src/menu.js); подписи под блоками.
  *
  * Что внутри — по объекту (src/trade.js, get):
- *  - TP / SL: цена активации, лоты, ROI (полоса 0–150 %, как слайдер в
- *    «.sheet v.3»), ожидаемый результат; ниже парный уровень со свичем —
- *    выключили — снимается, включили — встаёт на ROI 1 %. Позиция и счёт.
  *  - Ордер: цена, лоты, сумма; счёт.
  *  - Позиция: Take-Profit и Stop-Loss со свичами — цена активации, ROI
- *    от входа, лоты (частичный TP / SL), ожидаемый результат; ниже карусель
- *    счетов (у каждого счёта своя позиция).
+ *    от входа, лоты (частичный TP / SL), ожидаемый результат, исполнение
+ *    (лимитная SL / защитный спред TP) и срок; ниже карусель счетов (у
+ *    каждого счёта своя позиция). Отдельной шторки у TP / SL нет: тап по
+ *    линии выделяет позицию, её уровень здесь подсвечен и прокручен к нему.
  *  - Новая заявка: сторона и тип (Лимит / Рынок), цена, лоты, сумма; TP и SL
  *    со свичами и ROI от цены заявки; счёт — меню, смена счёта меняет
  *    позицию на графике.
@@ -316,62 +315,6 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     return `${P.side === 'long' ? 'Лонг' : 'Шорт'} ${P.lots} лот · ${money(P.entry)} · <span class="${pc >= 0 ? 'pos' : 'neg'}">${pc >= 0 ? '+' : '−'}${pct(pc)}</span>`;
   }
 
-  /* ── TP / SL ─────────────────────────────────────────────── */
-  function buildLevel(o) {
-    const root = h('div', 'advform tradeform');
-    const id = o.id; const P = trade.position;
-    const f = {};
-    f.price = priceCell('Цена активации', o.price ?? lastPrice(), (v) => { trade.setPrice(id, v); onModel(); });
-    f.lots = lotsCell('Количество', o.lots, P.lots, (v) => { trade.setLots(id, v); onModel(); }, ofPos);
-    f.roi = roiCell('ROI', Math.max(0, trade.roiOf(id, o.kind, o.price) ?? 0), trade.roiMax(id, o.kind), (v) => {
-      trade.setPrice(id, v <= 0 ? null : trade.priceFromRoi(id, o.kind, v)); onModel();
-    });
-    f.msg = msg();
-    const main = h('div', 'tradeblock');
-    main.append(list(f.price, f.lots, f.roi), f.msg);
-
-    // парный уровень: свич, цена, лоты, ROI
-    const pk = o.pair.kind;
-    f.pairSw = switchCell(KIND_LABEL[pk], (on) => {
-      trade.setPair(id, { price: on ? trade.priceFromRoi(id, pk, DEF_ROI[pk]) : null }); onModel();
-    });
-    f.pPrice = priceCell('Цена активации', o.pair.price ?? lastPrice(), (v) => { trade.setPair(id, { price: r2(v) }); onModel(); });
-    f.pLots = lotsCell('Количество', o.pair.lots, P.lots, (v) => { trade.setPair(id, { lots: v }); onModel(); }, ofPos);
-    f.pRoi = roiCell('ROI', Math.max(0, trade.roiOf(id, pk, o.pair.price) ?? 0), trade.roiMax(id, pk), (v) => {
-      trade.setPair(id, { price: v <= 0 ? null : trade.priceFromRoi(id, pk, v) }); onModel();
-    });
-    f.pRows = [row(f.pPrice.el), row(f.pLots.el), row(f.pRoi.el)];
-    const pairList = h('div', 'advlist2'); pairList.append(f.pairSw.el, ...f.pRows);
-    f.pMsg = msg();
-    const pair = h('div', 'tradeblock'); pair.append(pairList, f.pMsg);
-
-    f.exec = execBlock(o.kind, () => ({ price: trade.get(id)?.price ?? o.price, dir: trade.baseOf(POS_ID).dir }), (p) => trade.setOpt(id, p));
-    f.tif = tifBlock((v) => trade.setOpt(id, { tif: v }));
-    f.pos = infoCell('Позиция');
-    const info = h('div', 'advlist2'); info.append(f.pos.el);
-    f.accs = accountFixed();
-    root.append(main, f.exec.el, f.tif.el, pair, info, f.accs.el);
-    return { root, f };
-  }
-  function syncLevel(o) {
-    const { f } = cur; const id = o.id; const pk = o.pair.kind;
-    put(f.price, o.price); put(f.lots, o.lots);
-    put(f.roi, Math.max(0, trade.roiOf(id, o.kind, o.price) ?? 0));
-    f.exec.sync(o.kind === 'sl' ? o.lim : o.spread);
-    f.tif.set(o.tif);
-    f.msg.innerHTML = (o.price == null ? `${KIND_LABEL[o.kind]} будет снят, ордер отменится.` : outcome(id, o.kind, o.price, o.lots, '', o))
-      + (lotsHint(o.kind) ? `<br>${lotsHint(o.kind)}` : '');
-    const on = o.pair.price != null;
-    f.pairSw.sw.checked = on;
-    for (const r of f.pRows) r.hidden = !on;
-    if (on) { put(f.pPrice, o.pair.price); put(f.pLots, o.pair.lots); put(f.pRoi, Math.max(0, trade.roiOf(id, pk, o.pair.price) ?? 0)); }
-    f.pMsg.innerHTML = (on ? outcome(id, pk, o.pair.price, o.pair.lots)
-      : o.pair.lv ? `${KIND_LABEL[pk]} будет снят после подтверждения.` : `${KIND_LABEL[pk]} не выставлен.`)
-      + (lotsHint(pk) ? `<br>${lotsHint(pk)}` : '');
-    f.pos.value.innerHTML = posLine();
-    requestAnimationFrame(() => f.accs.set(trade.account));
-  }
-
   /* ── Ордер ───────────────────────────────────────────────── */
   function buildOrder(o) {
     const root = h('div', 'advform tradeform');
@@ -471,8 +414,14 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
         const l = h('div', 'advlist2'); l.append(sw.el, ...rows);
         const m = msg();
         const b = h('div', 'tradeblock'); b.append(l, m);
-        root.append(b);
-        f.lv.set(id, { k, sw, price, lots, roi, rows, msg: m });
+        // исполнение после срабатывания и срок — у каждого уровня свои
+        // (одна SL / TP-заявка на уровень, src/trade.js, PlaceSLTPOrder)
+        const lvNow = () => trade.get(POS_ID)?.levels.find((z) => z.id === id) ?? x;
+        const exec = execBlock(k, () => ({ price: lvNow().price, dir: trade.baseOf(POS_ID).dir }), (p) => trade.setOpt(id, p));
+        const tif = tifBlock((v) => trade.setOpt(id, { tif: v }));
+        const wrap = h('div', `tradelv is-${k}`); wrap.append(b, exec.el, tif.el);
+        root.append(wrap);
+        f.lv.set(id, { k, sw, price, lots, roi, rows, msg: m, exec, tif, wrap });
       });
       // ещё один уровень этого вида — лоты делятся (src/trade.js, addLevel)
       const add = h('button', 'advlist__cell is-btn tradeadd', `<span class="advlist__label">Добавить ${KIND_LABEL[k]}</span>`);
@@ -497,7 +446,18 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       X.sw.sw.checked = on;
       for (const r of X.rows) r.hidden = !on;
       if (on) { put(X.price, x.price); put(X.lots, x.lots); put(X.roi, Math.max(0, trade.roiOf(POS_ID, X.k, x.price) ?? 0)); }
-      X.msg.innerHTML = on ? outcome(POS_ID, X.k, x.price, x.lots) : `${KIND_LABEL[X.k]} будет снят после подтверждения.`;
+      X.msg.innerHTML = on ? outcome(POS_ID, X.k, x.price, x.lots, '', x) : `${KIND_LABEL[X.k]} будет снят после подтверждения.`;
+      X.exec.el.hidden = !on; X.tif.el.hidden = !on;
+      if (on) { X.exec.sync(X.k === 'sl' ? x.lim : x.spread); X.tif.set(x.tif); }
+    }
+    // активная линия на графике — её уровень подсвечен; сменилась — шторка
+    // доезжает до него
+    const act = trade.activeLevel;
+    for (const [id, X] of f.lv) X.wrap.classList.toggle('is-active', id === act);
+    if (act !== f.act) {
+      f.act = act;
+      const X = f.lv.get(act);
+      if (X) requestAnimationFrame(() => { bodyEl.scrollTo({ top: bodyEl.scrollTop + X.wrap.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top - 8, behavior: 'smooth' }); });
     }
     for (const k of ['tp', 'sl']) {
       if (f.empty[k]) { f.empty[k].sw.sw.checked = false; f.empty[k].msg.innerHTML = `${KIND_LABEL[k]} не выставлен.`; }
@@ -507,13 +467,13 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   }
 
   /* ── Сборка ──────────────────────────────────────────────── */
-  const BUILD = { tp: buildLevel, sl: buildLevel, order: buildOrder, draft: buildDraft, position: buildPosition };
-  const SYNC = { tp: syncLevel, sl: syncLevel, order: syncOrder, draft: syncDraft, position: syncPosition };
+  const BUILD = { order: buildOrder, draft: buildDraft, position: buildPosition };
+  const SYNC = { order: syncOrder, draft: syncDraft, position: syncPosition };
   function render(o) {
     if (!o) return;
-    // TP и SL — одна форма; у позиции форма пересобирается, когда меняется
+    // у позиции форма пересобирается, когда меняется
     // набор её уровней (добавили, сняли новый)
-    const kindKey = o.kind === 'sl' ? 'tp' : o.kind === 'position' ? `position:${o.levels.map((l) => l.id).join(',')}` : o.kind;
+    const kindKey = o.kind === 'position' ? `position:${o.levels.map((l) => l.id).join(',')}` : o.kind;
     if (!cur || cur.id !== o.id || cur.kindKey !== kindKey || !bodyEl.contains(cur.root)) {
       if (cur?.id !== o.id) bodyEl.scrollTop = 0;
       closeMenu(); stopRepeat();

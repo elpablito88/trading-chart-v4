@@ -35,7 +35,9 @@
 .charttb.is-pos .tbb[data-for="trade"] [data-act="minus"],
 .charttb.is-pos .tbb[data-for="trade"] [data-act="plus"],
 .charttb.is-pos .tbb[data-for="trade"] [data-act="revert"] { display: none; }
-.charttb.is-pos[data-mode="trade"] [data-act="delete"] { visibility: hidden; pointer-events: none; }
+.charttb.is-pos:not(.is-lv)[data-mode="trade"] .tbb [data-act="delete"],
+.charttb.is-pos.is-sheet[data-mode="trade"] .tbb [data-act="delete"],
+.charttb.is-pos[data-mode="trade"] .advfoot [data-act="delete"] { visibility: hidden; pointer-events: none; }
 /* в шторке позиции корзины нет — «Подтвердить» во всю ширину */
 .charttb.is-pos[data-mode="trade"] .advfoot__group:first-of-type { display: none; }
 .charttb.is-pos[data-mode="trade"] .advfoot__group.is-trade { margin-left: 0; }
@@ -238,3 +240,10 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
    time_in_force / valid_before) */
 .tradetif { gap: 8px; }
 .tradecap { margin: 0; padding: 0 16px; font-size: 12px; line-height: 17px; letter-spacing: -.05px; color: var(--text-base-secondary); }
+
+/* уровень позиции в её шторке: исполнение и срок под ним; активная линия
+   на графике — уровень обведён цветом вида */
+.tradelv { display: flex; flex-direction: column; gap: 16px; }
+.tradelv > [hidden] { display: none; }
+.tradelv.is-active > .tradeblock:first-child > .advlist2 { box-shadow: inset 0 0 0 1px var(--text-positive-default); }
+.tradelv.is-sl.is-active > .tradeblock:first-child > .advlist2 { box-shadow: inset 0 0 0 1px var(--text-negative-default); }

@@ -8,9 +8,11 @@
  * src/trade-form.js и футер.
  *
  * Объекты (у каждого id для карусели):
- *  - TP / SL позиции: L<n>. В начале сессии у позиции только SL; частичные
- *    (несколько TP / SL на части позиции) ставят сами. Парный уровень:
- *    TP1 ↔ SL1, TP2 ↔ SL2.
+ *  - TP / SL позиции: L<n> — не отдельные объекты, а линии позиции (как TP /
+ *    SL у заявки): в карусели их нет, тап по линии выделяет позицию, и эта
+ *    линия становится активной (ручка, корзина снимает её). Правятся в
+ *    шторке позиции. В начале сессии у позиции только SL; частичные
+ *    (несколько TP / SL на части позиции) ставят сами.
  *  - Лимитные ордера: O<n>. На графике одна цена — один бейдж с числом ордеров.
  *  - Новая заявка (черновик): 'draft' — из баббла ↑ / ↓.
  *  - Позиция: 'P' — выделяется тапом по своей линии, как заявка. Своего
@@ -292,13 +294,11 @@ export function initTrade({ chart, getSwingSeries }) {
     // позиция: «Лонг 180 лот», цвет — сторона: лонг зелёный, шорт красный
     // узкий неразрывный пробел перед ₽ — как в карусели макета
     const money = (p) => `${fmtPrice(p, 2, true)}\u202f₽`;
-    out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот`, subColor: POS.side === 'long' ? POSC : NEGC });
-    // у TP / SL и выставленных заявок под ценой — ещё и лоты, как у позиции:
-    // «Stop-Loss 70 лот», «Покупка 20 лот» (с черновыми правками)
-    for (const lv of POS.levels) {
-      const e = eff(lv.id, lv); const p = e.price ?? lv.price;
-      out.push({ id: lv.id, price: p, label: money(p), sub: `${KIND_LABEL[lv.kind]} ${e.lots} лот`, subColor: lv.kind === 'tp' ? POSC : NEGC });
-    }
+    // TP / SL позиции — не отдельные пункты: они часть позиции и правятся в
+    // её шторке. Что защита есть, видно в подписи: «Лонг 110 лот · TP · SL 2»
+    const prot = ['tp', 'sl'].map((k) => { const n = POS.levels.filter((l) => l.kind === k && !l.isNew).length; return n ? `${COL[k].lbl}${n > 1 ? `\u00a0${n}` : ''}` : ''; }).filter(Boolean).join(' · ');
+    out.push({ id: POS_ID, price: POS.entry, label: money(POS.entry), sub: `${POS.side === 'long' ? 'Лонг' : 'Шорт'} ${POS.lots} лот${prot ? ` · ${prot}` : ''}`, subColor: POS.side === 'long' ? POSC : NEGC });
+    // у выставленных заявок под ценой — ещё и лоты: «Покупка 20 лот»
     for (const o of POS.orders) {
       const e = eff(o.id, o); const p = e.price;
       // частично исполненная — «10/30 лот», в отправке — «Отправка…»
@@ -382,16 +382,17 @@ export function initTrade({ chart, getSwingSeries }) {
     if (lots < 1) {
       const big = same.reduce((a, l) => (lvLots(l) > lvLots(a) ? l : a), same[0]);
       const bl = big ? lvLots(big) : 0;
-      if (bl < 2) { if (big && select) { selId = big.id; chart.invalidate(); } return big?.id ?? null; }
+      if (bl < 2) { if (big && select) pendingLine = big.id; return POS_ID; }
       lots = Math.floor(bl / 2);
       setEdit(big.id, { lots: bl - lots });
       split = big.id;
     }
     const lv = { id: `L${++seq}`, kind, price: priceFromRoi(POS_ID, kind, 1 + same.length), lots, tif: 'gtc', isNew: true, split };
     POS.levels.push(lv);
-    if (select) selId = lv.id;
+    // уровень — линия позиции: выделена позиция, новая линия активна
+    if (select) pendingLine = lv.id;
     chart.invalidate();
-    return lv.id;
+    return POS_ID;
   }
   /** Свич уровня в шторке позиции: выкл. — новый пропадает, выставленный
    *  снимается после подтверждения; вкл. — возвращается на прежнюю цену. */
@@ -536,6 +537,19 @@ export function initTrade({ chart, getSwingSeries }) {
   /** Снять уровень, отменить ордер, убрать черновик. Возвращает { text, undo }. */
   function remove(id) {
     if (id === 'draft') { draft = null; selId = null; chart.invalidate(); return { text: null, undo: null }; }
+    // у позиции корзина снимает активную линию — её TP / SL; позиция остаётся
+    // выделенной (keep), активной становится соседняя линия
+    if (id === POS_ID) {
+      const lv = levelById(activeLine); if (!lv) return { text: null, undo: null, keep: true };
+      edits.delete(lv.id);
+      if (lv.isNew) { toggleLevel(lv.id, false); activeLine = null; return { text: null, undo: null, keep: true }; }
+      const i = POS.levels.indexOf(lv); POS.levels.splice(i, 1);
+      activeLine = null; chart.invalidate();
+      return {
+        text: `${COL[lv.kind].lbl} снят${freeNote(lv.kind)}`, keep: true,
+        undo: () => { POS.levels.splice(Math.min(i, POS.levels.length), 0, lv); pendingLine = lv.id; chart.invalidate(); return POS_ID; },
+      };
+    }
     revert(id);
     const lv = levelById(id);
     // новый уровень — просто пропадает, отданные им лоты возвращаются
@@ -600,6 +614,8 @@ export function initTrade({ chart, getSwingSeries }) {
     else setOrderLevel(id, lid.slice(id.length + 1), v);
   }
   function select(id) {
+    // уровень позиции выделяется как позиция с этой линией активной
+    if (levelById(id) || /^pos:/.test(id || '')) { pendingLine = id; id = POS_ID; }
     selId = id;
     const lines = groupLines(id);
     const main = id === POS_ID ? null : (lines.find((l) => l.lid === id || l.lid === 'draft') ?? lines[0])?.lid ?? null;
@@ -920,7 +936,7 @@ export function initTrade({ chart, getSwingSeries }) {
       if (draft.type === 'limit') test('draft', draft.price);
       for (const k of ['tp', 'sl']) test('draft', draft[k], `draft:${k}`);
     }
-    for (const l of POS.levels) test(l.id, eff(l.id, l).price);
+    for (const l of POS.levels) test(POS_ID, eff(l.id, l).price, l.id);
     for (const o of POS.orders) {
       const e = eff(o.id, o);
       test(o.id, e.price);
@@ -935,7 +951,10 @@ export function initTrade({ chart, getSwingSeries }) {
   function down(p) {
     if (!selId || p.x > chart.plotW) return false;
     const l = groupLineAt(p); if (!l) return false;
+    // другая линия группы стала активной — тулбар (корзина, цвет ✓) и шторка за ней
+    const changed = activeLine !== l.lid;
     activeLine = l.lid;
+    if (changed) onChange();
     drag = { id: selId, lid: l.lid, sy: p.y, y0: chart.yOf(l.price), moved: false };
     chart.invalidate();   // состояние pressed — сразу под пальцем, как у алерта
     return true;
@@ -967,6 +986,9 @@ export function initTrade({ chart, getSwingSeries }) {
     lotsUsed, lotsOk, posDirtyKinds, freeLots,
     // вид активной линии выделенного (tp / sl / main) — цвет кнопки
     get activeKind() { return groupLines().find((l) => l.lid === activeLine)?.kind ?? null; },
+    // активная линия выделенного: у позиции — id её TP / SL (или pos:tp)
+    get activeLine() { return activeLine; },
+    get activeLevel() { return selId === POS_ID && levelById(activeLine) ? activeLine : null; },
     down, move, up,
     pnlAt, pctAt, roiOf, priceFromRoi, roiMax, validLevel, sideHint, baseOf,
     // для проверок
