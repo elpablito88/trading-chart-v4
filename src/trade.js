@@ -717,12 +717,24 @@ export function initTrade({ chart, getSwingSeries }) {
   }
 
   /** Проценты у шкалы нажатой линии — как .Line.Position.Results у алерта. */
-  function pctOf(v, right) {
-    const t = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}`;
+  function pctOf(v, right, unit = '%', t = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}`) {
     chart._font(400, 10, 0);
     const tw = chart._tnumWidth(t);
-    return { text: t, tw, right, left: right - (2 + tw + 2 + 8 + 2), color: v >= 0 ? TONE.pos.pct : TONE.neg.pct };
+    return { text: t, tw, right, unit, left: right - (2 + tw + 2 + 8 + 2), color: v >= 0 ? TONE.pos.pct : TONE.neg.pct };
   }
+  /* PnL в рублях (настройка «PnL позиции в %» выключена): сокращённо —
+     «+12,4 тыс», «−1,2 млн», как на платформе; full — до копеек */
+  const sign = (v) => (v >= 0 ? '+' : '−');
+  function rubText(v, full) {
+    const a = Math.abs(v);
+    if (full || a < 1e3) return `${sign(v)}${fmtPrice(a, full ? 2 : 0, true)}`;
+    const [d, w] = a >= 1e9 ? [1e9, 'млрд'] : a >= 1e6 ? [1e6, 'млн'] : [1e3, 'тыс'];
+    const n = a / d;
+    return `${sign(v)}${(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toString().replace('.', ',')} ${w}`;
+  }
+  const pnlPct = () => !!chart.look.pnlPct;
+  // результат на нажатой линии TP / SL: рубли или %
+  const resultOf = (o, right) => (o.money && !pnlPct() ? pctOf(o.money(), right, '₽', rubText(o.money())) : pctOf(o.pct(), right));
 
   /**
    * Линия объекта в состоянии state. o: { id, y, price, tone, badge(y) → x,
@@ -743,7 +755,7 @@ export function initTrade({ chart, getSwingSeries }) {
       return;
     }
     const pressed = state === 'pressed';
-    const pct = pressed ? pctOf(o.pct(), right) : null;
+    const pct = pressed ? resultOf(o, right) : null;
     // сдвинутая линия — без своей подложки: фон один, между старым и новым местом
     if (band) {
       const bandH = pressed ? LINE_H : 8;
@@ -765,7 +777,7 @@ export function initTrade({ chart, getSwingSeries }) {
     if (pct) {
       c.fillStyle = pct.color; c.textBaseline = 'alphabetic';
       chart._font(400, 10, 0); chart._tnum(pct.text, pct.left + 2, chart._mid(y, 10), 'left');
-      chart._font(400, 11, -0.055); c.textAlign = 'center'; c.fillText('%', pct.right - 2 - 4, chart._mid(y, 11));
+      chart._font(400, 11, -0.055); c.textAlign = 'center'; c.fillText(pct.unit, pct.right - 2 - 4, chart._mid(y, 11));
     }
     // бейдж цены на шкале: у выделенной — обводка, у нажатой — залит
     if (pressed) {
@@ -801,14 +813,18 @@ export function initTrade({ chart, getSwingSeries }) {
   function levelLine(lv, price, lots, idForPct = lv.id) {
     return {
       id: lv.id, y: chart.yOf(price), price, tone: toneOf(lv.kind),
-      badge: (y) => tpslBadge(y, lv.kind, lots), pct: () => pctAt(idForPct, price),
+      badge: (y) => tpslBadge(y, lv.kind, lots), pct: () => pctAt(idForPct, price), money: () => pnlAt(idForPct, price, lots),
     };
   }
 
-  // позиция: [лоты›] + результат в %, зелёная в плюсе, красная в минусе
+  /* позиция: [лоты›] + результат, зелёный в плюсе, красный в минусе.
+     По умолчанию в рублях: сокращённо («+12,4 тыс ₽»), у выделенной
+     позиции — полностью, до копеек. «PnL позиции в %» в настройках
+     графика — в процентах, как раньше. */
   function drawPosition() {
     const y = chart.yOf(POS.entry); if (!visible(y)) return;
-    const pc = pctAt(null, cur()); const up = pc >= 0;
+    const pc = pctAt(null, cur()); const rub = pnlAt(null, cur(), POS.lots);
+    const up = (pnlPct() ? pc : rub) >= 0;
     // бейдж, линия и подложка — сторона позиции (лонг зелёный, шорт
     // красный); результат в % — своим цветом: в плюсе или в минусе
     const long = POS.side === 'long';
@@ -819,7 +835,7 @@ export function initTrade({ chart, getSwingSeries }) {
     // выделенная позиция — подложка 8 цвета результата, как у выделенной линии
     if (on) { c.fillStyle = (long ? TONE.pos : TONE.neg).tint; chart._roundRect(0, y - 4, chart.plotW, 8, 4); c.fill(); }
     const b = chart._badge(4, y, String(POS.lots), fill, '#FFFFFF', 12, 600, -0.12, 1);
-    const s = `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%`;
+    const s = pnlPct() ? `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%` : `${rubText(rub, on)}\u2009₽`;
     chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
     chart._roundRect(b.right + 4, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
     text(s, b.right + 4 + cw / 2, y, 9, 400, up ? COL.tp.txt : COL.sl.txt);
@@ -848,7 +864,7 @@ export function initTrade({ chart, getSwingSeries }) {
       for (const k of ['tp', 'sl']) {
         const v = e[k]; if (v == null) continue;
         const d = o === sel ? 1 : selId ? ALERT_OTHERS * 0.6 : 0.8;
-        drawLine({ id: `${o.id}-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, e.lots), pct: () => pctAt(o.id, v) }, lineState(`${o.id}:${k}`), d);
+        drawLine({ id: `${o.id}-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, e.lots), pct: () => pctAt(o.id, v), money: () => pnlAt(o.id, v, e.lots) }, lineState(`${o.id}:${k}`), d);
       }
     }
     if (sel) {

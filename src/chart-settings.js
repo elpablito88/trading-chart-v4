@@ -66,6 +66,9 @@ const GENERAL = [
 const TRADING = [
   ['positions', 'Открытые позиции', 'positions'],
   ['orders', 'Активные заявки'],
+  // выключен — результат позиции на графике в рублях (сокращённо, у
+  // выделенной — полностью), включён — в процентах (src/trade.js)
+  ['pnlPct', 'PnL позиции в %', 'pnlPct'],
 ];
 
 const h = (tag, cls, html = '') => {

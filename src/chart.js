@@ -547,6 +547,8 @@ export class Chart {
       up: null, down: null, flat: null, upA: 1, downA: 1, flatA: 1,
       line: null, lineA: 1, lineW: 2, lineType: 'solid',
       priceLine: true, volume: true, grid: true, positions: true, log: false,
+      // PnL позиции и уровней TP / SL: false — в рублях (по умолчанию), true — в %
+      pnlPct: false,
       rightBars: M.rightBars,
     };
 
