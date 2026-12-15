@@ -87,7 +87,6 @@ const canvas = $('#canvas');
 const bubbleEl = $('#bubble');
 const toolbarEl = $('#chartToolbar');
 const alertPriceEl = $('#alertPrice');
-const toastEl = $('#toast');
 
 mountIcons();
 
@@ -249,13 +248,10 @@ function setBubblePinned(on) {
   if (state.mode === MODE.AIM_IDLE && !chart.aimPane) positionBubble();
 }
 
-/* ── Тост ─────────────────────────────────────────────────── */
-let toastTimer = 0;
-function toast(text) {
-  toastEl.textContent = text;
-  toastEl.classList.add('is-open');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('is-open'), 1600);
+/* ── Короткие уведомления — Snackbar дизайн-системы (src/indicators-ui.js).
+   Своего тоста больше нет: и заглушки, и результат действия — снекбаром. */
+function toast(text, opts) {
+  indUI.snackbar(text, null, opts);
 }
 
 /* ── Переходы между состояниями ───────────────────────────── */
@@ -271,10 +267,10 @@ function toDefault() {
 
 function toAimDrag() {
   state.mode = MODE.AIM_DRAG;
-  // баббл — вместе с перекрестием, пока палец на графике (в секции
-  // отдельной панели его нет)
-  if (chart.aimPane) hideBubble();
-  else showBubble();
+  // пока палец на графике — только перекрестие и OHLC: баббл не мешает
+  // вести палец и смотреть свечи; он появляется, когда палец отпустили
+  // (toAimIdle), как на finam-chart.expo.app
+  hideBubble();
 }
 
 function toAimIdle() {
@@ -874,7 +870,7 @@ function moveAim(x, y) {
   chart.setAim(aimPos.x, aimPos.y);
   syncOhlcBar();
   // баббл едет над перекрестием; ушло в секцию отдельной панели — прячем
-  if (state.mode === MODE.AIM_DRAG || state.mode === MODE.AIM_IDLE) {
+  if (state.mode === MODE.AIM_IDLE) {
     if (chart.aimPane) hideBubble();
     else if (bubbleEl.classList.contains('is-open')) positionBubble();
     else showBubble();
@@ -1790,7 +1786,7 @@ trade.onChange = () => syncToolbar({ animate: false });
 trade.onEvent = (e) => {
   if (e.kind === 'reject') {
     if (state.mode === MODE.TRADE && !trade.get()) deselect();
-    indUI.snackbar(e.text);
+    indUI.snackbar(e.text, null, { danger: true });
     return;
   }
   if (state.mode === MODE.TRADE) syncToolbar({ animate: false });
@@ -2058,21 +2054,11 @@ function fmtOhlcDate(sec, tf) {
   return `${head} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
-const rowEls = Object.fromEntries([...$('#ohlcRow').querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
-chart.legendOffset = 20;
-function syncOhlcRow() {
-  const s = chart.series;
-  if (!s || !s.length) return;
-  const i = chart.aim ? chart.aimBar : s.length - 1;
-  const up = s.c[i] >= s.o[i];
-  const pct = ((s.c[i] - s.o[i]) / s.o[i]) * 100;
-  for (const k of ['o', 'h', 'l', 'c']) { rowEls[k].textContent = fmtPrice(s[k][i], 2); rowEls[k].className = up ? 'is-up' : 'is-down'; }
-  rowEls.pct.textContent = `${up ? '↑' : '↓'} ${fmtPrice(Math.abs(pct), 2)}%`;
-  rowEls.pct.className = up ? 'is-up' : 'is-down';
-  rowEls.v.textContent = fmtVolume(s.v[i]).replace('k', 'K');
-}
+/* Одна легенда над графиком — индикаторов (на канве). OHLC свечи — только
+   в перекрестии, полосой вместо панели инструментов (как на
+   finam-chart.expo.app); постоянную строку OHLC над графиком убрали. */
+chart.legendOffset = 0;
 function syncOhlcBar() {
-  syncOhlcRow();
   const aim = !!chart.aim;
   const on = aim && document.documentElement.dataset.variant === 'b';
   chartPanelEl.classList.toggle('is-tracking', on);

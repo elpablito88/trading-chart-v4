@@ -212,18 +212,6 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 @keyframes tradeflip { 0% { transform: scale(.82); } 100% { transform: scale(1); } }
 
 /* Баббл — Chart.Bubble.Mobile (Figma 608:82394): стили в styles.css */
-/* OHLC над графиком (v.4): 11 Medium, метки secondary, значения цветом свечи */
-.ohlcrow {
-  position: absolute; left: 16px; top: 5px; right: 8px; display: flex; align-items: center; gap: 3px;
-  height: 16px; font-size: 11px; font-weight: 500; letter-spacing: -.055px; white-space: nowrap; overflow: hidden;
-  color: var(--text-base-secondary); pointer-events: none;
-}
-.ohlcrow i { font-style: normal; }
-.ohlcrow b { font-weight: 500; margin-right: 6px; }
-.ohlcrow em { font-style: normal; color: var(--text-base-secondary); }
-.ohlcrow .is-up { color: var(--text-positive-default); }
-.ohlcrow .is-down { color: var(--text-negative-default); }
-.screen.is-fullscreen .ohlcrow { display: none; }   /* в fullscreen OHLC — в шапке */
 .acccar__track { cursor: grab; -webkit-user-select: none; user-select: none; }
 .acccar__track.is-drag { cursor: grabbing; scroll-snap-type: none; }
 .acccell__ic { pointer-events: none; -webkit-user-drag: none; }

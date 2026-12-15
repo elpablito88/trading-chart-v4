@@ -189,8 +189,6 @@
   <!-- ─────────── Chart.Mobile (422) ─────────── -->
   <div class="chart" id="chart">
     <canvas class="chart__canvas" id="canvas"></canvas>
-    <!-- OHLC свечи над графиком (FTD-31941 v.4): последняя, под перекрестием — своя -->
-    <div class="ohlcrow tnum" id="ohlcRow" aria-live="off"><i>O</i><b data-k="o"></b><i>H</i><b data-k="h"></b><i>L</i><b data-k="l"></b><i>C</i><b data-k="c"></b><b data-k="pct"></b><i>V</i><em data-k="v"></em></div>
     <!-- Chart.Easy.ReturnButton (Figma 1924:167026): появляется, когда график
          увели в прошлое дальше половины ширины, и возвращает к последним свечам -->
     <button class="chart__return" id="chartReturn" type="button" aria-label="К последним свечам" tabindex="-1">
@@ -708,7 +706,6 @@
   <!-- ─────────── Home Indicator (34) ─────────── -->
   <div class="home-indicator"><span></span></div>
   <!-- тост — внутри экрана: в превью на компьютере не уходит за рамку телефона -->
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 </div><!-- /.device -->
 

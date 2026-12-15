@@ -2987,29 +2987,9 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   .charttb, .rangespan, .tradepanel { transition-duration: 1ms !important; }
 }
 
-/* ── Тост ──────────────────────────────────────────────────── */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 96px;
-  transform: translate(-50%, 8px);
-  padding: 10px 16px;
-  border-radius: var(--radius-m);
-  background: var(--bg-glass-default);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  color: var(--text-base-default);
-  font-size: 14px;
-  line-height: 20px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms linear, transform 140ms var(--ease-out-quick);
-  z-index: 40;
-}
-.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
 
 @media (prefers-reduced-motion: reduce) {
-  .bubble, .toast { transition-duration: 1ms !important; }
+  .bubble { transition-duration: 1ms !important; }
 }
 
 /* ── Шторки: Menu.TimeFrame.Mobile (Figma 2143:22113), Menu.Type.Mobile
@@ -3861,9 +3841,14 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .sheet__cta span { display: flex; margin-right: 8px; }
 .sheet__cta svg { display: block; width: 24px; height: 24px; }
 
-/* Snackbar (Figma 218:29369): bg/inverse/default, радиус radius/l, сообщение
-   px 12 py 4 + p 8, UI/Body 14 text/inverse/default. Встаёт над нижней
-   панелью — bottom считает src/indicators-ui.js */
+/* Snackbar дизайн-системы (Ui.Informing → Snackbar v1.0.0, Alias: Снэкбар).
+   Type=Success: bg/inverse/default, иконка icon/inverse/default, текст
+   text/inverse/default; Type=Danger: bg/negative/default, иконка
+   icon/ondark/default, текст text/ondark/default. Радиус 12. Snackbar
+   Message — px 12, py 4: иконка 20 и Message (p 8) — Body 14/20 Regular,
+   −0,4 %. Right frame p 4: Button Alternative S — 36, px 12 (+4 у текста),
+   радиус 8, Medium 14; у Danger — ❖/button/bg/primary/negative.
+   Встаёт над нижней панелью — bottom считает src/indicators-ui.js */
 .snackbar {
   position: absolute;
   left: 50%;
@@ -3871,35 +3856,37 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   z-index: 60;
   display: flex;
   align-items: center;
+  width: max-content;
   max-width: calc(100% - 32px);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--bg-inverse-default);
   font-size: 14px;
   line-height: 20px;
   letter-spacing: -.056px;
   color: var(--text-inverse-default);
-  white-space: nowrap;
   opacity: 0;
   visibility: hidden;
   transform: translate(-50%, 8px);
   transition: opacity 160ms ease-in, transform 160ms ease-in, visibility 0s linear 160ms;
   pointer-events: none;
 }
-.snackbar__msg { flex: 0 1 auto; min-width: 0; padding: 12px 20px; overflow: hidden; text-overflow: ellipsis; }
-/* Right frame p 4 → Button Alternative S: высота 36, px 12 + 4, радиус
-   radius/buttonS 10 (mobile), Button/Small 14 Medium; фон и подпись —
-   ❖/button/bg/alternative и label/alternate, в Dark они равны
-   bg/inverse и text/inverse */
+.snackbar.is-danger { background: var(--bg-negative-default); color: var(--text-ondark-default); }
+.snackbar__msg { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; padding: 4px 12px; }
+.snackbar__icon { flex: none; width: 20px; height: 20px; color: var(--icon-inverse-default); }
+.snackbar.is-danger .snackbar__icon { color: var(--icon-ondark-default, #fff); }
+.snackbar__icon svg { display: block; width: 20px; height: 20px; }
+.snackbar__text { min-width: 0; padding: 8px; }
 .snackbar__btn {
   flex: none;
   height: 36px;
   margin: 4px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--bg-inverse-default);
   font-weight: 500;
   color: var(--text-inverse-default);
 }
+.snackbar.is-danger .snackbar__btn { background: var(--bg-negative-default); color: var(--text-ondark-default); }
 .snackbar__btn:active { background: var(--alpha-base-16); }
 .snackbar.has-action.is-open { pointer-events: auto; }
 .snackbar.is-open {

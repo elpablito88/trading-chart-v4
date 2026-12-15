@@ -120,7 +120,16 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
      («Алерт удалён» / «Индикатор удалён»: дальше уже работают с соседом),
      и держится короче. */
   let snackTimer = 0;
-  function snackbar(text, action = null, { dismissible = false } = {}) {
+  /* Snackbar дизайн-системы (Ui.Informing → Snackbar v1.0.0): Type=Success —
+     bg/inverse, иконка info-mark.circle; Type=Danger — bg/negative, иконка
+     exclamation-mark.circle, для ошибок (danger: true). Иконка 20 в Snackbar
+     Message (px 12, py 4), текст Body 14 в Message (p 8), справа Button
+     Alternative S в Right frame (p 4). */
+  const SNACK_ICON = {
+    info: '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor" d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm0 1.333a8.333 8.333 0 1 0 0-16.666 8.333 8.333 0 0 0 0 16.666Z"/><path fill="currentColor" d="M11 6.1c0 .59-.462 1.069-1.068 1.069-.59 0-1.069-.479-1.069-1.069 0-.606.48-1.076 1.069-1.076.606 0 1.068.47 1.068 1.076ZM11.863 14.432h-3.29a.592.592 0 0 1-.607-.598c0-.325.274-.581.607-.581h.991V9.664h-.846a.585.585 0 0 1-.607-.598c0-.325.265-.581.607-.581h1.53c.418 0 .649.299.649.752v4.016h.966c.341 0 .615.256.615.581 0 .35-.274.598-.615.598Z"/></svg>',
+    danger: '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor" d="M18.333 10a8.333 8.333 0 1 1-16.666 0 8.333 8.333 0 0 1 16.666 0ZM17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/><path fill="currentColor" d="M10.009 11.343c.401 0 .632-.231.649-.667l.111-4.144c.017-.427-.325-.752-.769-.752-.461 0-.786.316-.769.752l.111 4.144c.009.427.24.667.667.667ZM10.009 13.983c.478 0 .897-.367.897-.854 0-.487-.41-.855-.897-.855-.496 0-.906.376-.906.855 0 .478.418.854.906.854Z"/></svg>',
+  };
+  function snackbar(text, action = null, { dismissible = false, danger = false } = {}) {
     // над нижней панелью: тулбар выделения, если открыт, иначе период (в
     // fullscreen периода нет — нижний тулбар fullscreen); при
     // открытой шторке «Добавить индикатор» — над её футером, при
@@ -135,9 +144,10 @@ export function initIndicatorsUI({ chart, ICONS, openSheet, closeSheet, selectIn
       ? addSheet.querySelector(footEl.classList.contains('is-off') ? '.sheet__panel > .charttb__home' : '.indfoot').getBoundingClientRect().top
       : tb.classList.contains('is-sheet') ? tb.querySelector('.advfoot').getBoundingClientRect().top
         : tb.classList.contains('is-open') ? screen.bottom - tb.offsetHeight
-          : ($('.rangespan').offsetParent ? $('.rangespan') : $('#fsBar')).getBoundingClientRect().top;
+          : ['.rangespan', '#fsTb', '#fsBar'].map((s) => $(s)).find((el) => el.offsetParent)?.getBoundingClientRect().top ?? screen.bottom - 120;
     snackEl.style.setProperty('--snack-bottom', `${Math.round(screen.bottom - anchor + 12)}px`);
-    snackEl.innerHTML = `<span class="snackbar__msg">${esc(text)}</span>`
+    snackEl.classList.toggle('is-danger', danger);
+    snackEl.innerHTML = `<span class="snackbar__msg"><span class="snackbar__icon">${SNACK_ICON[danger ? 'danger' : 'info']}</span><span class="snackbar__text">${esc(text)}</span></span>`
       + (action ? `<button class="snackbar__btn" type="button">${esc(action.label)}</button>` : '');
     snackEl.classList.toggle('has-action', !!action);
     // держится до таймера (отмену не отнимаем) — только с кнопкой и не dismissible
