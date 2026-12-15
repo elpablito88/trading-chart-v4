@@ -57,8 +57,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   const ofPcs = (v) => `(${v * LOT} шт.)`;
   // у TP / SL позиции — доля от позиции в скобках: «70 (64%)»
   const ofPos = (v) => `(${Math.round((v / trade.position.lots) * 100)}%)`;
-  const roiCell = (label, value, max, onChange) => new SliderInput({
-    label, min: 0, max, smax: max, step: 0.01, value, cell: true, unit: '%', onScrub, onEdit, onChange,
+  const roiCell = (label, value, max, onChange, min = 0) => new SliderInput({
+    label, min, max, smax: max, step: 0.01, value, cell: true, unit: '%', onScrub, onEdit, onChange,
   });
   const row = (el) => { const r = h('div', 'advrow'); r.append(el); return r; };
   const list = (...els) => { const l = h('div', 'advlist2'); for (const e of els) if (e) l.append(e.el ? row(e.el) : e); return l; };
@@ -408,9 +408,12 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
         const sw = switchCell(title, (on) => { trade.toggleLevel(id, on); onModel(); });
         const price = priceCell('Цена активации', x.price ?? lastPrice(), (v) => { trade.setPrice(id, r2(v)); onModel(); });
         const lots = lotsCell('Количество', x.lots, P().lots, (v) => { trade.setLots(id, v); onModel(); }, ofPos);
-        const roi = roiCell('ROI', Math.max(0, trade.roiOf(POS_ID, k, x.price) ?? 0), trade.roiMax(POS_ID, k), (v) => {
-          trade.setPrice(id, v <= 0 ? null : trade.priceFromRoi(POS_ID, k, v)); onModel();
-        });
+        // у позиции ROI уровня может быть и отрицательным: SL за входом в
+        // прибыли (или TP за входом в убытке) — до текущей цены (roiMin)
+        const roiLo = () => trade.roiMin(POS_ID, k);
+        const roi = roiCell('ROI', Math.max(roiLo(), trade.roiOf(POS_ID, k, x.price) ?? 0), trade.roiMax(POS_ID, k), (v) => {
+          trade.setPrice(id, trade.priceFromRoi(POS_ID, k, v)); onModel();
+        }, roiLo());
         const rows = [row(price.el), row(lots.el), row(roi.el)];
         const l = h('div', 'advlist2'); l.append(sw.el, ...rows);
         const m = msg();
@@ -446,7 +449,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       const on = x.price != null;
       X.sw.sw.checked = on;
       for (const r of X.rows) r.hidden = !on;
-      if (on) { put(X.price, x.price); put(X.lots, x.lots); put(X.roi, Math.max(0, trade.roiOf(POS_ID, X.k, x.price) ?? 0)); }
+      if (on) { put(X.price, x.price); put(X.lots, x.lots); put(X.roi, Math.max(trade.roiMin(POS_ID, X.k), trade.roiOf(POS_ID, X.k, x.price) ?? 0)); }
       X.msg.innerHTML = on ? outcome(POS_ID, X.k, x.price, x.lots, '', x) : `${KIND_LABEL[X.k]} будет снят после подтверждения.`;
       X.exec.el.hidden = !on; X.tif.el.hidden = !on;
       if (on) { X.exec.sync(X.k === 'sl' ? x.lim : x.spread); X.tif.set(x.tif); }

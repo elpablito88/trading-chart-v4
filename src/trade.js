@@ -152,13 +152,26 @@ export function initTrade({ chart, getSwingSeries }) {
   const roiOf = (id, kind, v) => (v == null ? null : r2(pctAt(id, v) * (kind === 'tp' ? 1 : -1)));
   const priceFromRoi = (id, kind, r) => { const b = baseOf(id); return r2(b.entry * (1 + (kind === 'tp' ? 1 : -1) * b.dir * r / 100)); };
   const roiMax = (id, kind) => (kind === 'sl' && baseOf(id).dir > 0 ? 99 : 150);
-  /** Уровень с правильной стороны от базы: лонг — TP выше, SL ниже. */
-  const validLevel = (id, kind, v) => v == null || (roiOf(id, kind, v) > 0 && v > 0);
+  /* Граница для TP / SL. У открытой позиции — текущая цена, а не цена
+     входа: позиция в плюсе — SL можно подтянуть за вход и зафиксировать
+     часть прибыли (лонг: SL между входом и рынком); в минусе — так же TP
+     между рынком и входом. У заявки и новой заявки — её цена: позиции ещё
+     нет, вход будет по ней. */
+  const isPosId = (id) => id == null || id === POS_ID || !!levelById(id);
+  const refOf = (id) => (isPosId(id) ? cur() : baseOf(id).entry);
+  /** Уровень с правильной стороны от границы: лонг — TP выше, SL ниже. */
+  const validLevel = (id, kind, v) => {
+    if (v == null) return true;
+    const above = (kind === 'tp') === (baseOf(id).dir > 0);
+    return v > 0 && (above ? v > refOf(id) : v < refOf(id));
+  };
   function sideHint(id, kind) {
-    const b = baseOf(id);
-    const above = (kind === 'tp') === (b.dir > 0);
-    return `${COL[kind].lbl} должен быть ${above ? 'выше' : 'ниже'} цены ${id === 'draft' || orderById(id) ? 'заявки' : 'позиции'} (${fmtPrice(b.entry, 2, true)} ₽)`;
+    const above = (kind === 'tp') === (baseOf(id).dir > 0);
+    const what = isPosId(id) ? 'текущей цены' : 'цены заявки';
+    return `${COL[kind].lbl} должен быть ${above ? 'выше' : 'ниже'} ${what} (${fmtPrice(refOf(id), 2, true)} ₽)`;
   }
+  /** Нижняя граница ROI в форме позиции: уровень может уйти за вход до рынка. */
+  const roiMin = (id, kind) => (isPosId(id) ? Math.min(0, Math.ceil(((roiOf(id, kind, cur()) ?? 0) + 0.01) * 100) / 100) : 0);
 
   /* ── Объекты ─────────────────────────────────────────────── */
   const levelById = (id) => POS.levels.find((l) => l.id === id);
@@ -318,11 +331,11 @@ export function initTrade({ chart, getSwingSeries }) {
   /* ── Изменения ───────────────────────────────────────────── */
   const setEdit = (id, patch) => edits.set(id, { ...(edits.get(id) || {}), ...patch });
   function clampPrice(id, kind, v) {
-    // TP / SL не переходят цену позиции: лонг — TP выше, SL ниже
-    const b = baseOf(id);
-    const above = (kind === 'tp') === (b.dir > 0);
+    // TP / SL не переходят границу (refOf): лонг — TP выше, SL ниже
+    const ref = refOf(id);
+    const above = (kind === 'tp') === (baseOf(id).dir > 0);
     v = r2(Math.max(0.01, v));
-    return above ? Math.max(r2(b.entry + 0.01), v) : Math.min(r2(b.entry - 0.01), v);
+    return above ? Math.max(r2(ref + 0.01), v) : Math.min(r2(ref - 0.01), v);
   }
   function setPrice(id, v, { clamp = false } = {}) {
     const o = orderById(id);
@@ -390,7 +403,7 @@ export function initTrade({ chart, getSwingSeries }) {
       setEdit(big.id, { lots: bl - lots });
       split = big.id;
     }
-    const lv = { id: `L${++seq}`, kind, price: priceFromRoi(POS_ID, kind, 1 + same.length), lots, tif: 'gtc', isNew: true, split };
+    const lv = { id: `L${++seq}`, kind, price: clampPrice(POS_ID, kind, priceFromRoi(POS_ID, kind, 1 + same.length)), lots, tif: 'gtc', isNew: true, split };
     POS.levels.push(lv);
     // уровень — линия позиции: выделена позиция, новая линия активна
     if (select) pendingLine = lv.id;
@@ -1001,7 +1014,7 @@ export function initTrade({ chart, getSwingSeries }) {
     get activeLine() { return activeLine; },
     get activeLevel() { return selId === POS_ID && levelById(activeLine) ? activeLine : null; },
     down, move, up,
-    pnlAt, pctAt, roiOf, priceFromRoi, roiMax, validLevel, sideHint, baseOf,
+    pnlAt, pctAt, roiOf, priceFromRoi, roiMax, roiMin, validLevel, sideHint, baseOf,
     // для проверок
     _debug: () => ({ POS, selId, draft, edits: [...edits], levels: POS.levels.map((l) => ({ id: l.id, kind: l.kind, y: chart.yOf(eff(l.id, l).price ?? l.price) })), orders: POS.orders.map((o) => ({ id: o.id, y: chart.yOf(eff(o.id, o).price) })) }),
   };
