@@ -743,6 +743,19 @@ export function initTrade({ chart, getSwingSeries }) {
   const rubText = (v) => `${v >= 0 ? '+' : '−'}${fmtPrice(Math.abs(v), 2, true)}`;
   const pnlPct = () => !!chart.look.pnlPct;
   // результат на нажатой линии TP / SL: рубли или %
+  const pctText = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}%`;
+  /* Плашка результата справа от бейджа — как у позиции: подложка
+     rgba(26,26,31,.8), 9 / Regular, зелёным в плюсе, красным в минусе.
+     Возвращает правый край. */
+  function pnlChip(x, y, v, s) {
+    const c = ctx();
+    chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
+    chart._roundRect(x, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
+    text(s, x + cw / 2, y, 9, 400, v >= 0 ? COL.tp.txt : COL.sl.txt);
+    return x + cw;
+  }
+  /** Результат уровня TP / SL по настройке «PnL позиции в %»: [число, текст]. */
+  const levelResult = (o) => (pnlPct() ? [o.pct(), pctText(o.pct())] : [o.money(), `${rubText(o.money())}\u2009₽`]);
   const resultOf = (o, right) => (o.money && !pnlPct() ? pctOf(o.money(), right, '₽', rubText(o.money())) : pctOf(o.pct(), right));
 
   /**
@@ -764,7 +777,10 @@ export function initTrade({ chart, getSwingSeries }) {
       return;
     }
     const pressed = state === 'pressed';
-    const pct = pressed ? resultOf(o, right) : null;
+    // у TP / SL результат — плашкой у бейджа (активная и перетаскиваемая
+    // линия, как PnL позиции); у заявки на шкале остаётся % от рынка
+    const chip = o.money && (pressed || state === 'selected');
+    const pct = pressed && !o.money ? resultOf(o, right) : null;
     // сдвинутая линия — без своей подложки: фон один, между старым и новым местом
     if (band) {
       const bandH = pressed ? LINE_H : 8;
@@ -772,7 +788,8 @@ export function initTrade({ chart, getSwingSeries }) {
       chart._roundRect(0, y - bandH / 2, right, bandH, 4);
       c.fill();
     }
-    const xe = o.badge(y);
+    let xe = o.badge(y);
+    if (chip) { const [v, s] = levelResult(o); xe = pnlChip(xe + 4, y, v, s); }
     const end = pct ? pct.left : right;
     if (state === 'selected') {
       // drag handle 16 × 2.5 посередине свободной части линии, отступ 4
@@ -843,11 +860,9 @@ export function initTrade({ chart, getSwingSeries }) {
     // выделенная позиция — подложка 8 цвета результата, как у выделенной линии
     if (on) { c.fillStyle = (long ? TONE.pos : TONE.neg).tint; chart._roundRect(0, y - 4, chart.plotW, 8, 4); c.fill(); }
     const b = chart._badge(4, y, String(POS.lots), fill, '#FFFFFF', 12, 600, -0.12, 1);
-    const s = pnlPct() ? `${up ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%` : `${rubText(rub)}\u2009₽`;
-    chart._font(400, 9, 0.054); const cw = chart._tnumWidth(s) + 6;
-    chart._roundRect(b.right + 4, y - 8, cw, 16, 4); c.fillStyle = 'rgba(26,26,31,.8)'; c.fill();
-    text(s, b.right + 4 + cw / 2, y, 9, 400, up ? COL.tp.txt : COL.sl.txt);
-    solid(b.right + cw + 6, chart.plotW, y, long ? 'rgba(30,169,119,.6)' : 'rgba(232,65,68,.6)');
+    const s = pnlPct() ? pctText(pc) : `${rubText(rub)}\u2009₽`;
+    const xr = pnlChip(b.right + 4, y, up ? 1 : -1, s);
+    solid(xr + 2, chart.plotW, y, long ? 'rgba(30,169,119,.6)' : 'rgba(232,65,68,.6)');
     c.restore();
   }
   function drawOrders() {
@@ -895,7 +910,7 @@ export function initTrade({ chart, getSwingSeries }) {
     for (const k of ['tp', 'sl']) {
       if (draft[k] == null) continue;
       const v = draft[k];
-      drawLine({ id: `draft-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, draft.lots), pct: () => pctAt('draft', v) }, lineState(`draft:${k}`), on ? 1 : ALERT_OTHERS);
+      drawLine({ id: `draft-${k}`, y: chart.yOf(v), price: v, tone: toneOf(k), badge: (y) => tpslBadge(y, k, draft.lots), pct: () => pctAt('draft', v), money: () => pnlAt('draft', v, draft.lots) }, lineState(`draft:${k}`), on ? 1 : ALERT_OTHERS);
     }
   }
 
