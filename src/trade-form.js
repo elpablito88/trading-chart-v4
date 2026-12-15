@@ -258,9 +258,10 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     const what = o.side === 'buy' ? 'покупку' : 'продажу';
     const pcs = `${o.lots} лот (${o.lots * LOT} шт.)`;
     const sum = money(o.price * o.lots * LOT);
-    const t = o.otype === 'stop'
-      ? `Стоп-заявка на ${what}: когда цена ${o.side === 'buy' ? 'поднимется' : 'опустится'} до ${money(o.price)}, будет выставлена рыночная заявка на ${pcs}. Сумма ≈ ${sum}`
-      : `Лимитная заявка на ${what}: ${pcs} по ${money(o.price)}. Сумма ${sum}`;
+    // как в FinamTrade: лимитная, «Покупка» / «Продажа»; цена хуже рынка —
+    // заявка не ждёт, исполнится сразу по лучшей цене в стакане
+    const t = `Лимитная заявка на ${what}: ${pcs} по ${money(o.price)}. Сумма ${sum}`
+      + (o.now ? `. Цена ${o.side === 'buy' ? 'выше' : 'ниже'} рыночной — заявка исполнится сразу` : '');
     return `${t}. Действует ${TIF_TEXT[o.tif || 'gtc']}.${o.check ? `<br><span class="neg">${o.check}</span>` : ''}`;
   }
   /** Значение поля — только если его сейчас не тянут и не вводят. */

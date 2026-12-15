@@ -216,11 +216,14 @@ export function initTrade({ chart, getSwingSeries }) {
     const e = edits.get(id); if (!e) return false;
     return Object.keys(FIELDS).some((k) => k in e && e[k] !== (base?.[k] ?? FIELDS[k]));
   };
-  /* ── Тип заявки по цене ──────────────────────────────────────
-     Покупка выше рынка и продажа ниже — стоп-заявка (ORDER_TYPE_STOP,
-     STOP_CONDITION_LAST_UP / LAST_DOWN): лимитная там исполнилась бы сразу.
-     Ниже рынка покупка и выше продажа — лимитная. */
-  const typeAt = (side, price) => ((side === 'buy' ? price > cur() : price < cur()) ? 'stop' : 'limit');
+  /* ── Тип заявки ───────────────────────────────────────────────
+     Заявка с графика — всегда лимитная, как в FinamTrade: покупка или
+     продажа по цене линии. Сам тип по цене не меняем — условная (стоп)
+     заявка там выбирается явно («добавить условия»), а не подставляется.
+     Лимитная продажа ниже рынка (покупка выше) исполнится сразу по лучшей
+     цене стакана — это говорим текстом в шторке (marketable). */
+  const typeAt = () => 'limit';
+  const marketable = (side, price) => (side === 'buy' ? price > cur() : price < cur());
   // у выставленной — свой тип; цену правят — какой станет после перевыставления
   const otype = (o) => { const e = eff(o.id, o); return e.price !== o.price ? typeAt(o.side, e.price) : o.type || 'limit'; };
   const sideWord = (side, type) => (type === 'stop' ? (side === 'buy' ? 'Стоп-покупка' : 'Стоп-продажа') : side === 'buy' ? 'Покупка' : 'Продажа');
@@ -256,7 +259,7 @@ export function initTrade({ chart, getSwingSeries }) {
 
   /** Объект для формы и тулбара — с черновыми значениями. */
   function get(id = selId) {
-    if (id === 'draft') return draft ? { id, kind: 'draft', ...draft, otype: typeAt(draft.side, draft.type === 'market' ? cur() : draft.price), check: checkOrder('draft') } : null;
+    if (id === 'draft') return draft ? { id, kind: 'draft', ...draft, otype: typeAt(draft.side, draft.type === 'market' ? cur() : draft.price), now: draft.type !== 'market' && marketable(draft.side, draft.price), check: checkOrder('draft') } : null;
     if (id === POS_ID) {
       const slot = (k) => {
         const lv = firstLv(k); const key = posKey(k); const e = eff(key, lv);
@@ -279,7 +282,7 @@ export function initTrade({ chart, getSwingSeries }) {
     if (o) {
       return {
         id, kind: 'order', side: o.side, committed: o, ...eff(id, o), dirty: dirty(id),
-        otype: otype(o), status: o.status || 'new', filled: o.filled || 0, check: checkOrder(id),
+        otype: otype(o), now: marketable(o.side, eff(id, o).price), status: o.status || 'new', filled: o.filled || 0, check: checkOrder(id),
       };
     }
     return null;

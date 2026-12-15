@@ -1843,8 +1843,8 @@ function syncTradeBar(o) {
   ok.disabled = !ready;
   ok.setAttribute('aria-label', draft ? (buy ? 'Купить' : 'Продать') : 'Подтвердить');
   const wide = toolbarEl.querySelector('.advfoot [data-act="trade-ok"]');
-  // покупка выше рынка / продажа ниже — стоп-заявка (src/trade.js, typeAt)
-  wide.textContent = draft ? `${o.otype === 'stop' ? 'Стоп-заявка' : 'Заявка'} на ${buy ? 'покупку' : 'продажу'} ${o.lots} лот` : 'Подтвердить';
+  // как кнопка отправки в FinamTrade: «Купить» / «Продать» и объём
+  wide.textContent = draft ? `${buy ? 'Купить' : 'Продать'} ${o.lots} лот` : 'Подтвердить';
   // широкая кнопка в шторке: «Подтвердить» — брендовая жёлтая (не зелёная
   // и не красная во всю ширину); цвет стороны — только у «Заявка на …»
   wide.classList.toggle('is-buy', draft && buy);
