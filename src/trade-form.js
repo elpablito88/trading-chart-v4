@@ -41,6 +41,20 @@ const PRICE_ACCEL = { slowMinPx: 2, slowMaxPx: 20, vSlow: 0.05, vFast: 0.5, fine
 const DEF_ROI = { tp: 1, sl: 1 };
 const WALLET = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h7"/><path d="M4 8h14a2 2 0 0 1 2 2v2.5"/><path d="M18 14.2l1.1 2.2 2.4.35-1.75 1.7.42 2.4L18 19.7l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35z" fill="currentColor" stroke="none"/></svg>';   // свич включили — уровень на таком ROI
 
+/* Блок «Позиция» в шапке шторки — три вида для сравнения:
+   строка (как было), карточка с крупным PnL, подробный список с подписями.
+   Выбор хранится на устройстве; переключатель — в диагностике (src/app.js). */
+export const POS_VIEWS = { line: 'Строка', card: 'Карточка', list: 'Подробно' };
+const POS_VIEW_KEY = 'finam-chart:pos-view';
+export function getPosView() {
+  try { const v = localStorage.getItem(POS_VIEW_KEY); if (v in POS_VIEWS) return v; } catch { /* нет хранилища */ }
+  return 'card';
+}
+export function setPosView(v) {
+  try { localStorage.setItem(POS_VIEW_KEY, v); } catch { /* нет хранилища */ }
+  window.dispatchEvent(new CustomEvent('finam:posview', { detail: v }));
+}
+
 export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, onModel, onAccount, onScrub, onEdit }) {
   let cur = null;   // { id, kind, root, fields: Map, ... }
 
@@ -311,6 +325,61 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
     return `Когда рыночная цена достигнет ${money(price)}, будет выставлена ${exec}${base ? ` ${base}` : ''}. `
       + `${pnl >= 0 ? 'Ожидаемая прибыль' : 'Ожидаемый убыток'} <span class="${pnl >= 0 ? 'pos' : 'neg'}">${s}${money(Math.abs(pnl))}</span>`;
   }
+  // «+1 435,00 ₽» и «+2,38%» позиции по текущей цене
+  function posPnl() {
+    const P = trade.position; const v = lastPrice();
+    const rub = trade.pnlAt(null, v, P.lots); const pc = trade.pctAt(null, v);
+    const cls = rub >= 0 ? 'pos' : 'neg'; const s = rub >= 0 ? '+' : '−';
+    return { cls, rub: `${s}${money(Math.abs(rub))}`, pc: `${pc >= 0 ? '+' : '−'}${pct(pc)}` };
+  }
+  const SIDE_HINT = {
+    long: 'Лонг — вы купили бумаги: позиция зарабатывает, когда цена растёт',
+    short: 'Шорт — вы продали бумаги в долг: позиция зарабатывает, когда цена падает',
+  };
+  /* Шапка позиции по выбранному виду: { el, sync } */
+  function posHead(view) {
+    const P = () => trade.position;
+    const sideText = () => (P().side === 'long' ? 'Лонг' : 'Шорт');
+    if (view === 'card') {
+      const el = h('div', 'tradeblock');
+      const box = h('div', 'advlist2 poscard');
+      const top = h('div', 'poscard__head',
+        `<div class="poscard__meta"><span class="poscard__side"></span><span class="poscard__vol"></span></div>`
+        + `<div class="poscard__pnl"><span class="poscard__rub"></span><span class="poscard__pc"></span></div>`
+        + `<div class="poscard__cap">Прибыль / убыток по текущей цене</div>`);
+      const q = (s) => top.querySelector(s);
+      const avg = infoCell('Средняя цена'); const now = infoCell('Текущая цена');
+      box.append(top, avg.el, now.el);
+      el.append(box);
+      return { el, sync() {
+        const p = posPnl(); const side = P().side;
+        const tag = q('.poscard__side'); tag.textContent = sideText(); tag.className = `poscard__side is-${side}`;
+        q('.poscard__vol').textContent = `${P().lots} лот · ${P().lots * LOT} шт.`;
+        const pn = q('.poscard__pnl'); pn.className = `poscard__pnl ${p.cls}`;
+        q('.poscard__rub').textContent = p.rub; q('.poscard__pc').textContent = p.pc;
+        avg.value.textContent = money(P().entry); now.value.textContent = money(lastPrice());
+      } };
+    }
+    if (view === 'list') {
+      const el = h('div', 'tradeblock');
+      const side = infoCell('Направление'); const vol = infoCell('Количество');
+      const avg = infoCell('Средняя цена'); const res = infoCell('Прибыль / убыток');
+      const box = h('div', 'advlist2'); box.append(side.el, vol.el, avg.el, res.el);
+      const m = msg();
+      el.append(box, m);
+      return { el, sync() {
+        const p = posPnl(); const s = P().side;
+        side.value.innerHTML = `<span class="${s === 'long' ? 'pos' : 'neg'}">${sideText()}</span>`;
+        vol.value.textContent = `${P().lots} лот (${P().lots * LOT} шт.)`;
+        avg.value.textContent = money(P().entry);
+        res.value.innerHTML = `<span class="${p.cls}">${p.rub} (${p.pc})</span>`;
+        m.textContent = SIDE_HINT[s];
+      } };
+    }
+    const c = infoCell('Позиция');
+    const el = h('div', 'advlist2'); el.append(c.el);
+    return { el, sync() { c.value.innerHTML = posLine(); } };
+  }
   function posLine() {
     const P = trade.position; const pc = trade.pctAt(null, lastPrice());
     return `${P.side === 'long' ? 'Лонг' : 'Шорт'} ${P.lots} лот · ${money(P.entry)} · <span class="${pc >= 0 ? 'pos' : 'neg'}">${pc >= 0 ? '+' : '−'}${pct(pc)}</span>`;
@@ -387,9 +456,8 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   function buildPosition(o) {
     const root = h('div', 'advform tradeform');
     const f = { lv: new Map(), empty: {}, hint: {} };
-    f.pos = infoCell('Позиция');
-    const info = h('div', 'advlist2'); info.append(f.pos.el);
-    root.append(info);
+    f.pos = posHead(getPosView());
+    root.append(f.pos.el);
     const P = () => trade.position;
     for (const k of ['tp', 'sl']) {
       const levels = o.levels.filter((l) => l.kind === k);
@@ -443,7 +511,7 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
   }
   function syncPosition(o) {
     const { f } = cur;
-    f.pos.value.innerHTML = posLine();
+    f.pos.sync();
     for (const x of o.levels) {
       const X = f.lv.get(x.id); if (!X) continue;
       const on = x.price != null;
@@ -454,14 +522,18 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       X.exec.el.hidden = !on; X.tif.el.hidden = !on;
       if (on) { X.exec.sync(X.k === 'sl' ? x.lim : x.spread); X.tif.set(x.tif); }
     }
-    // активная линия на графике — её уровень подсвечен; сменилась — шторка
-    // доезжает до него
+    // активная линия на графике сменилась — шторка доезжает до её уровня
     const act = trade.activeLevel;
     for (const [id, X] of f.lv) X.wrap.classList.toggle('is-active', id === act);
     if (act !== f.act) {
       f.act = act;
       const X = f.lv.get(act);
-      if (X) requestAnimationFrame(() => { bodyEl.scrollTo({ top: bodyEl.scrollTop + X.wrap.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top - 8, behavior: 'smooth' }); });
+      // уровень — по центру шторки; выше её — к верхнему краю
+      if (X) requestAnimationFrame(() => {
+        const b = bodyEl.getBoundingClientRect(); const r = X.wrap.getBoundingClientRect();
+        const off = r.height < b.height - 16 ? (b.height - r.height) / 2 : 8;
+        bodyEl.scrollTo({ top: bodyEl.scrollTop + r.top - b.top - off, behavior: 'smooth' });
+      });
     }
     for (const k of ['tp', 'sl']) {
       if (f.empty[k]) { f.empty[k].sw.sw.checked = false; f.empty[k].msg.innerHTML = `${KIND_LABEL[k]} не выставлен.`; }
@@ -487,7 +559,20 @@ export function initTradeForm({ bodyEl, menuHost, trade, lastPrice, pricePerPt, 
       cur = { id: o.id, kindKey, root, f };
     }
     SYNC[o.kind](o);
+    alignFields(cur.root);
   }
+  /* Поля ввода шторки — одной ширины, по самому широкому значению:
+     − и + стоят на одной вертикали во всех строках, ритм не скачет */
+  function alignFields(root) {
+    const els = [...root.querySelectorAll('.sinput.is-cell .sinput__field')];
+    for (const e of els) e.style.minWidth = '';
+    const w = Math.max(72, ...els.map((e) => e.offsetWidth));
+    for (const e of els) e.style.minWidth = `${w}px`;
+  }
+  // сменили вид шапки позиции — открытая шторка позиции пересобирается
+  window.addEventListener('finam:posview', () => {
+    if (cur?.kindKey?.startsWith('position')) { cur = null; render(trade.get()); }
+  });
   return {
     render,
     close() { closeMenu(); stopRepeat(); cur = null; },

@@ -345,7 +345,7 @@ export class SliderInput {
     const note = this.note?.(this.value);
     if (note) {
       const n = document.createElement('span');
-      n.className = 'sinput__unit';
+      n.className = 'sinput__note';
       n.textContent = `\u00a0${note}`;
       this.valueEl.append(n);
     }

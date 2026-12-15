@@ -4151,6 +4151,8 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
   color: var(--text-base-default);
 }
 .sinput.is-cell .sinput__unit { color: inherit; }
+/* пояснение к значению — «(100%)», «(100 шт.)» — вторичным цветом */
+.sinput__note { color: var(--text-base-secondary); }
 /* смещение цены алерта (Б, tone в src/slider-input.js): плюс — зелёный,
    минус — красный, и значение, и поле ввода, единица — тем же цветом */
 .sinput.is-cell.has-input[data-tone='pos'] :is(.sinput__value, .sinput__input) { color: var(--text-positive-default); }

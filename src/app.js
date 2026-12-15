@@ -47,7 +47,7 @@ import { initChartSettings } from './chart-settings.js';
 import { PRICE_ICONS } from './icons-price.js';
 import { CATALOG } from './catalog.js';
 import { initTrade, POS_ID, ACCS, accIndex } from './trade.js';
-import { initTradeForm } from './trade-form.js';
+import { initTradeForm, POS_VIEWS, getPosView, setPosView } from './trade-form.js';
 import {
   getSeries, TIMEFRAMES, TF_ORDER, RANGES, rangeStart, indexFrom, fmtPrice, fmtPct, fmtVolume, timeAt,
 } from './series.js';
@@ -3558,6 +3558,8 @@ function toggleDebug() {
 
   // переключатель вариантов — применяется сразу, панель не закрывает
   debugBox.appendChild(debugChoice('Вариант:', VARIANTS, () => toolbarEl.dataset.variant, setVariant));
+  // вид блока «Позиция» в шторке позиции (src/trade-form.js, posHead)
+  debugBox.appendChild(debugChoice('Позиция:', POS_VIEWS, getPosView, setPosView));
 
   // тап по плашке мимо кнопок закрывает её
   debugBox.addEventListener('click', toggleDebug);

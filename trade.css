@@ -230,8 +230,22 @@ button.tbb__btn.is-ok:active:not(:disabled) { filter: brightness(.92); backgroun
 .tradecap { margin: 0; padding: 0 16px; font-size: 12px; line-height: 17px; letter-spacing: -.05px; color: var(--text-base-secondary); }
 
 /* уровень позиции в её шторке: исполнение и срок под ним; активная линия
-   на графике — уровень обведён цветом вида */
+   на графике — шторка ставит его уровень по центру, без обводки */
 .tradelv { display: flex; flex-direction: column; gap: 16px; }
 .tradelv > [hidden] { display: none; }
-.tradelv.is-active > .tradeblock:first-child > .advlist2 { box-shadow: inset 0 0 0 1px var(--text-positive-default); }
-.tradelv.is-sl.is-active > .tradeblock:first-child > .advlist2 { box-shadow: inset 0 0 0 1px var(--text-negative-default); }
+
+/* Шапка позиции, вид «Карточка» (src/trade-form.js, posHead): направление
+   тегом, объём, крупный PnL с подписью, ниже — средняя и текущая цены */
+.poscard__head { position: relative; margin-left: 4px; padding: 12px 8px 12px 12px; }
+.poscard__head::after { content: ''; position: absolute; left: 12px; right: 0; bottom: 0; height: .5px; background: var(--border-base-default); }
+.poscard__meta { display: flex; align-items: center; gap: 8px; }
+.poscard__side { padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.poscard__side.is-long { background: var(--alpha-positive-16); color: var(--text-positive-default); }
+.poscard__side.is-short { background: var(--alpha-negative-16); color: var(--text-negative-default); }
+.poscard__vol { font-size: 15px; line-height: 22px; letter-spacing: -.09px; color: var(--text-base-secondary); }
+.poscard__pnl { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.poscard__rub { font-size: 24px; font-weight: 600; line-height: 30px; letter-spacing: -.3px; }
+.poscard__pc { font-size: 15px; font-weight: 500; line-height: 22px; }
+.poscard__pnl.pos { color: var(--text-positive-default); }
+.poscard__pnl.neg { color: var(--text-negative-default); }
+.poscard__cap { margin-top: 2px; font-size: 12px; line-height: 17px; letter-spacing: -.05px; color: var(--text-base-secondary); }
