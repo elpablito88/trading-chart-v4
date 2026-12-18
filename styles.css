@@ -2272,6 +2272,11 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .screen.is-fullscreen:not(.is-landscape) .fsbar { display: none; }
 .screen.is-fullscreen:not(.is-landscape) :is(.fstb, .fsdots, .fshandle) { display: flex; }
 .screen.is-fullscreen:not(.is-landscape) :is(.fspage, .fsdim) { display: block; }
+/* горизонтальный (Figma FullScreen.Landscape, 6280:103534): тот же тулбар
+   колонкой справа, страницы — те же, точек нет, только ручки */
+.screen.is-landscape .fsbar { display: none; }
+.screen.is-landscape .fstb, .screen.is-landscape .fshandle { display: flex; }
+.screen.is-landscape :is(.fspage, .fsdim) { display: block; }
 .screen.is-fullscreen.is-fs-loading .fsload { display: flex; }
 
 /* Chart head ниже ряда точек 14 (в горизонтальном точек нет) */
@@ -2317,12 +2322,20 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .screen:is(.is-fs-p0, .is-fs-p2) .fshandle,
 .screen.is-selecting .fshandle { opacity: 0; pointer-events: none; }
 
-/* Боковая страница: график уезжает в сторону и гаснет */
-.screen.is-fullscreen .chart > :not(.fsdots, .fshandle, .fspage, .fsload) {
-  transition: transform .4s cubic-bezier(.25, .9, .3, 1);
+/* Боковая страница: график уменьшается, уезжает в сторону и гаснет —
+   Figma Left / Right menu (6291:144608, 6293:145599): Chart.Mobile 287 из
+   393 (×0,73) в x 180 / −82, на 108 / 104 ниже. Горизонтальный (Group 12 /
+   11, 6390:278579 / 6390:277014): 682 из 852 (×0,8) в x 280 / −110, на 40 */
+.screen.is-fullscreen .chart > :not(.fsdots, .fshandle, .fspage, .fsload, .fsdim) {
+  transform-origin: 0 0;
+  transition: transform .4s cubic-bezier(.25, .9, .3, 1), opacity .3s;
 }
-.screen.is-fs-p0 .chart > :not(.fsdots, .fshandle, .fspage, .fsload) { transform: translateX(180px); }
-.screen.is-fs-p2 .chart > :not(.fsdots, .fshandle, .fspage, .fsload) { transform: translateX(-160px); }
+.screen.is-fs-p0 .chart > :not(.fsdots, .fshandle, .fspage, .fsload, .fsdim) { transform: translate(180px, 108px) scale(.73); }
+.screen.is-fs-p2 .chart > :not(.fsdots, .fshandle, .fspage, .fsload, .fsdim) { transform: translate(-82px, 104px) scale(.73); }
+.screen.is-landscape.is-fs-p0 .chart > :not(.fsdots, .fshandle, .fspage, .fsload, .fsdim) { transform: translate(280px, 40px) scale(.8); }
+.screen.is-landscape.is-fs-p2 .chart > :not(.fsdots, .fshandle, .fspage, .fsload, .fsdim) { transform: translate(-110px, 40px) scale(.8); }
+/* плавающие кнопки графика и баббл на боковой странице не нужны */
+.screen:is(.is-fs-p0, .is-fs-p2) .chart > :is(.chart__return, .chart__auto, .bubble) { opacity: 0; pointer-events: none; }
 .screen.is-fs-instant .chart > * { transition: none !important; }
 .fsdim {
   position: absolute;
@@ -5288,7 +5301,10 @@ button.acctcell:active { background: var(--bg-base-active); }
 .screen.is-landscape { --land-r: 0px; }
 .screen.is-landscape.is-land-flip { --land-r: 36px; }
 .screen.is-land-flip .fshead { padding-left: 4px; }
-.screen.is-landscape .fsbar { flex-basis: calc(84px + var(--land-r)); padding-right: calc(20px + var(--land-r)); }
+.screen.is-landscape .fstb { flex-basis: calc(84px + var(--land-r)); padding-right: calc(20px + var(--land-r)); }
+.screen.is-landscape.is-land-flip .fstb__range { left: 12px; }
+.screen.is-landscape.is-land-flip .fstb__chips { left: 28px; }
+.screen.is-landscape.is-land-flip .fswheel { padding-left: 28px; }
 .screen.is-landscape .charttb { width: calc(84px + var(--land-r)); }
 .screen.is-landscape .charttb .tbb { padding-right: calc(16px + var(--land-r)); }
 .screen.is-landscape .charttb[data-variant="b"].is-pricesel .pricesel { padding-right: calc(16px + var(--land-r)); }
@@ -5296,7 +5312,7 @@ button.acctcell:active { background: var(--bg-base-active); }
 /* точный режим слайдера в панели справа: панель прозрачна, и под ней
    открывался тулбар колонкой. Прячем его, но место оставляем — график
    не растягивается до края, пока тянут */
-.screen.is-landscape:has(.chartset.is-scrubbing, .charttb.is-sheet.is-scrubbing) .fsbar {
+.screen.is-landscape:has(.chartset.is-scrubbing, .charttb.is-sheet.is-scrubbing) .fstb {
   visibility: hidden;
   transition: none;
 }
@@ -5340,8 +5356,66 @@ button.acctcell:active { background: var(--bg-base-active); }
    тулбара — 16 вокруг кнопок 48 (80 вместо 84); сторону поворота не
    учитываем (--land-r остаётся 0, src/app.js) */
 .screen.is-android.is-landscape .fshead { padding-left: 0; }
-.screen.is-android.is-landscape .fsbar { flex-basis: 80px; padding: 16px; }
+.screen.is-android.is-landscape .fstb { flex-basis: 80px; padding: 16px; }
 .screen.is-android.is-landscape .charttb:not(.is-sheet) { width: 80px; }
 .screen.is-android.is-landscape .charttb .tbb,
 .screen.is-android.is-landscape .charttb[data-variant="b"].is-pricesel .pricesel { padding: 16px; }
 .screen.is-android.is-landscape .snackbar { left: calc((100% - 80px) / 2); max-width: calc(100% - 80px - 32px); }
+
+/* ── Горизонтальный: тулбар v2 колонкой (FT Action bar 84 × 392, 6280:104036)
+   Сверху таймфрейм — круг 48; снизу пилюля 48 × 212 (Right 2): сравнение,
+   рисование, индикаторы, ⌃⌄ — py 4, через 4. Отступы 24 сверху и снизу,
+   16 слева, 20 справа. Ряд периодов — колесом 140 × 28 у левого нижнего
+   угла над шкалой времени (Range and Span, 6390:248129): активный период
+   в центре, соседние гаснут к краям. Чипсы страницы инструментов — внизу
+   слева под списком (Tabbar → Button, x 64). */
+.screen.is-landscape .fstb {
+  position: static;
+  flex: 0 0 84px;
+  height: auto;
+  padding: 24px 20px 24px 16px;
+}
+.screen.is-landscape .fstb__bar {
+  flex: 1 1 auto;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+}
+.screen.is-landscape .fstb__pill {
+  flex-direction: column;
+  width: 48px;
+  height: auto;
+  padding: 4px 0;
+}
+.screen.is-landscape .fstb__pill:has(.fstb__tf) { padding: 0; }
+.screen.is-landscape .fstb__tf { min-width: 48px; width: 48px; padding: 0; }
+.screen.is-landscape .fstb__range {
+  position: absolute;
+  z-index: 3;
+  left: 48px;
+  bottom: 38px;
+  width: 140px;
+  padding: 0;
+}
+.screen.is-landscape .fstb__track {
+  padding: 0 46px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 46px, #000 calc(100% - 46px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 46px, #000 calc(100% - 46px), transparent);
+}
+.screen.is-landscape .fstb__track::after { flex-basis: 46px; }
+.screen.is-landscape .fstb__chips {
+  inset: auto auto 13px 64px;
+  z-index: 6;
+  justify-content: flex-start;
+}
+/* на страницах колонка и колесо прячутся (в макете их нет) */
+.screen.is-landscape:is(.is-fs-p0, .is-fs-p2) .fstb :is(.fstb__range, .fstb__bar) { opacity: 0; pointer-events: none; }
+/* инструменты без поиска: список от верха, слева 64 */
+.screen.is-landscape .fssearch { display: none; }
+.screen.is-landscape .fspage { inset: 0; }
+.screen.is-landscape .fswheel { top: 0; bottom: 48px; padding-left: 64px; }
+.screen.is-landscape .fstypes { bottom: 0; max-height: calc(100% - 24px); }
+/* список — только слева: тап по графику справа от него возвращает назад */
+.screen.is-landscape .fswheel { right: auto; width: 360px; }
+.screen.is-landscape .fstb { box-sizing: border-box; }

@@ -2235,6 +2235,9 @@ function applyLandscape() {
     advSheet.landscape = on;
     syncLegendTop();
     if (on) setFsPage(1, { instant: true });
+    closeFsMenu();
+    // колесо периодов — активный по центру
+    requestAnimationFrame(revealFsRange);
     fsBar.setLandscape(on);
     indUI.placeFoot();
     if (!on && !fullBeforeLand) setFullscreen(false);
@@ -3098,8 +3101,8 @@ typeListEl.addEventListener('click', (e) => {
 /* ── FullScreen v2 (Figma 6280:99477): страницы, меню, тулбар ──────────
    Три страницы: 0 — инструменты (Left menu), 1 — график, 2 — типы графика
    (Right menu). Переход — тап по точке или ручке у края, свайп от ручки;
-   назад — тап по погасшему графику или Escape. Горизонтальный режим —
-   всегда страница графика и прежний тулбар .fsbar. */
+   назад — тап по погасшему графику или Escape. Горизонтальный режим
+   (6280:103534) — тот же тулбар колонкой справа и те же страницы, без точек. */
 const FS_SYMBOLS = [
   ['VTBR-3.24', 'VTBR', '#0a2973', 'ВТБ'],
   ['OZON-адр', 'OZON', '#005bff', 'OZ'],
@@ -3259,7 +3262,9 @@ function fsMenuOutside(e) {
 }
 function openFsMenu() {
   fsMenuOpen = true;
-  openCtxMenu(fsMenuEl, { button: fsMenuBtn, buttonBg: 'var(--bg-base-default)', direction: 'top', anchor: 'start' });
+  // горизонтальный: кнопка внизу колонки справа — меню раскрывается вверх
+  // и влево от неё (Group 10, 6370:599465)
+  openCtxMenu(fsMenuEl, { button: fsMenuBtn, buttonBg: 'var(--bg-base-default)', direction: 'top', anchor: landscape ? 'end' : 'start' });
   document.addEventListener('pointerdown', fsMenuOutside, true);
 }
 function closeFsMenu() {
