@@ -4637,6 +4637,7 @@ html:not([data-variant="b"]) .chartpanel { display: none; }
 .device__btn { display: none; }
 html.is-frame, html.is-frame body { height: auto; min-height: 100%; overflow: auto; }
 html.is-frame body {
+  min-height: 100vh;   /* повёрнутый корпус ниже окна — по центру, а не у верха */
   display: grid;
   place-items: center;
   padding: 32px 24px;
@@ -4709,6 +4710,20 @@ html.is-frame .sessbtn {
 html.is-frame .sessbtn:hover { background: var(--bg-base-hover, #31313A); }
 html.is-frame .sessbtn:focus-visible { outline: 2px solid var(--border-brand-active, #FFBA30); outline-offset: 2px; }
 .sessbtn span, .sessbtn svg { width: 20px; height: 20px; display: block; }
+.sessbtn .sessbtn__label { width: auto; height: auto; }
+
+/* Повёрнутый корпус (html.is-rotated, кнопка «Повернуть»): дисплей
+   874 × 402, вырез слева — телефон повернули верхом влево, как в макете
+   FullScreen.Landscape. Кнопки корпуса — сверху и снизу */
+html.is-frame.is-rotated .screen { width: 874px; height: 402px; }
+html.is-frame.is-rotated .device__btn { width: auto; height: 3px; }
+html.is-frame.is-rotated .device__btn.is-left { left: auto; top: -4px; background: linear-gradient(180deg, #4A4A53, #2A2A30); }
+html.is-frame.is-rotated .device__btn.is-right { right: auto; top: auto; bottom: -4px; background: linear-gradient(180deg, #2A2A30, #4A4A53); }
+html.is-frame.is-rotated .device__btn.is-action { left: 148px; width: 32px; }
+html.is-frame.is-rotated .device__btn.is-vol-up { left: 204px; width: 58px; }
+html.is-frame.is-rotated .device__btn.is-vol-down { left: 274px; width: 58px; }
+html.is-frame.is-rotated .device__btn.is-power { left: 236px; width: 92px; }
+html.is-frame.is-rotated .device__btn.is-cam { left: 520px; width: 64px; }
 
 /* ── Настройки графика (Chart settings, 6143:340273; src/chart-settings.js) ──
    Шторка от 56 сверху до низа экрана, bg/base/tertiary, радиус 36 сверху,

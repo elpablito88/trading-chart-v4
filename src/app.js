@@ -2205,6 +2205,13 @@ document.addEventListener('keydown', (e) => {
    Высота до 500 — это телефон: на компьютере окно тоже шире, чем выше, но
    экран там остаётся портретным макетом. */
 const landMQ = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+/* На компьютере повернуть телефон нельзя — корпус поворачивает кнопка
+   «Повернуть» рядом с ним (index.html, #rotateBtn): html.is-rotated.
+   Выбор помнится до следующего раза, «Новая сессия» его не сбрасывает. */
+const ROTATE_KEY = 'finam-chart:rotated';
+let rotated = false;
+try { rotated = localStorage.getItem(ROTATE_KEY) === '1'; } catch { /* нет хранилища */ }
+const isLandscape = () => landMQ.matches || rotated;
 let landscape = false;
 let landFlip = false;
 let fullBeforeLand = false;
@@ -2213,11 +2220,12 @@ let fullBeforeLand = false;
    window.orientation 90 (landscape-primary) — верх телефона слева, вырез
    слева, как в макете; −90 (landscape-secondary) — вырез справа. */
 function landFlipped() {
+  if (rotated) return false;
   if (typeof window.orientation === 'number') return window.orientation === -90;
   return screen.orientation?.type === 'landscape-secondary';
 }
 function applyLandscape() {
-  const on = landMQ.matches;
+  const on = isLandscape();
   // на Android отступы со всех сторон 16 — сторона поворота не важна
   const flip = on && !screenEl.classList.contains('is-android') && landFlipped();
   if (on === landscape && flip === landFlip) return;
@@ -2254,6 +2262,22 @@ addEventListener('orientationchange', applyLandscape);
 screen.orientation?.addEventListener?.('change', applyLandscape);
 // первый вызов — после того, как модуль дочитан: палитра объявлена ниже
 queueMicrotask(applyLandscape);
+const rotateBtn = $('#rotateBtn');
+function rotateDevice(on) {
+  rotated = on;
+  try { localStorage.setItem(ROTATE_KEY, on ? '1' : '0'); } catch { /* нет хранилища */ }
+  document.documentElement.classList.toggle('is-rotated', on);
+  rotateBtn.setAttribute('aria-pressed', String(on));
+  rotateBtn.querySelector('.sessbtn__label').textContent = on ? 'Вертикально' : 'Повернуть';
+  applyLandscape();
+}
+rotateBtn.addEventListener('click', () => { tick(); rotateDevice(!rotated); });
+// запомненный поворот: корпус и подпись сразу, режим — первым applyLandscape
+if (rotated) {
+  document.documentElement.classList.add('is-rotated');
+  rotateBtn.setAttribute('aria-pressed', 'true');
+  rotateBtn.querySelector('.sessbtn__label').textContent = 'Вертикально';
+}
 
 /* ── Шторка стилей линии, вариант Б (src/style-sheet.js; создаётся в начале
    файла — closePalette зовут и при запуске) ───── */
@@ -3414,7 +3438,7 @@ screenEl.classList.toggle('is-device', onDevice);
 function newSession() {
   tick();
   try {
-    const keep = new Set([VARIANT_KEY, KB_KEY]);
+    const keep = new Set([VARIANT_KEY, KB_KEY, ROTATE_KEY]);
     for (const k of Object.keys(localStorage)) if (!keep.has(k)) localStorage.removeItem(k);
     sessionStorage.clear();
   } catch { /* без хранилища — просто перезагрузка */ }
